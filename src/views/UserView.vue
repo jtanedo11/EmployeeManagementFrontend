@@ -60,14 +60,12 @@
     </v-row>
 
     <!-- Table -->
-    <div v-if="loading" class="d-flex justify-center py-8">
-      <v-progress-circular indeterminate color="primary" />
-    </div>
-
-    <v-card v-else elevation="1">
+    <v-card elevation="1">
+      <v-progress-linear :active="loading" indeterminate color="primary" />
       <v-table>
         <thead>
           <tr>
+            <th>Name</th>
             <th>Username</th>
             <th>Role</th>
             <th>Status</th>
@@ -75,10 +73,11 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-if="filteredUsers.length === 0">
-            <td colspan="4" class="text-center text-medium-emphasis py-6">No users found.</td>
+          <tr v-if="filteredUsers.length === 0 && !loading">
+            <td colspan="5" class="text-center text-medium-emphasis py-6">No users found.</td>
           </tr>
-          <tr v-for="user in filteredUsers" :key="user.username">
+          <tr v-for="user in filteredUsers" :key="user.id" :class="{ 'inactive-row': !user.active }">
+            <td>{{ user.firstName ?? '' }} {{ user.lastName ?? '' }}</td>
             <td>{{ user.username }}</td>
             <td>
               <v-chip :color="user.role === 'ADMIN' ? 'purple' : 'blue'" size="small" variant="tonal">
@@ -120,7 +119,8 @@
                 density="comfortable"
                 hide-details="auto"
                 class="mb-3"
-                :rules="[v => !!v || 'Required']"
+                @keypress="restrictNameInput"
+                :rules="nameRules"
               />
             </v-col>
             <v-col cols="6">
@@ -131,7 +131,8 @@
                 density="comfortable"
                 hide-details="auto"
                 class="mb-3"
-                :rules="[v => !!v || 'Required']"
+                @keypress="restrictNameInput"
+                :rules="nameRules"
               />
             </v-col>
             <v-col cols="12">
@@ -142,7 +143,8 @@
                 density="comfortable"
                 hide-details="auto"
                 class="mb-3"
-                :rules="[v => !!v || 'Required']"
+                @keypress="restrictUsernameInput"
+                :rules="usernameRules"
               />
             </v-col>
             <v-col cols="12">
@@ -242,6 +244,32 @@ const form = reactive({
 
 const snackbar = reactive({ show: false, message: '', color: 'success' })
 
+// ── Validation ──
+const nameRules = [
+  v => !!v || 'Required',
+  v => /[a-zA-ZÀ-ÿ]/.test(v) || 'Must contain at least 1 letter',
+  v => /^[a-zA-ZÀ-ÿ' \-]{2,50}$/.test(v) || 'Only letters, spaces, hyphens, apostrophes (2–50 chars)',
+]
+
+const usernameRules = [
+  v => !!v || 'Required',
+  v => /^[a-zA-Z0-9_.]{3,30}$/.test(v) || 'Letters, numbers, underscores, dots only (3–30 chars, no spaces)',
+]
+
+function restrictNameInput(event) {
+  const char = String.fromCharCode(event.charCode)
+  if (!/[a-zA-ZÀ-ÿ' \-]/.test(char)) {
+    event.preventDefault()
+  }
+}
+
+function restrictUsernameInput(event) {
+  const char = String.fromCharCode(event.charCode)
+  if (!/[a-zA-Z0-9_.]/.test(char)) {
+    event.preventDefault()
+  }
+}
+
 // ── Computed filter ──
 const filteredUsers = computed(() => {
   return users.value.filter(user => {
@@ -259,7 +287,7 @@ async function fetchUsers() {
   loading.value = true
   try {
     const params = new URLSearchParams()
-    if (search.value)   params.append('username', search.value)
+    if (search.value) params.append('username', search.value)
     if (roleFilter.value) params.append('role', roleFilter.value)
     users.value = await api.get(`/users/search-filter?${params.toString()}`, true)
   } catch (err) {
@@ -316,7 +344,6 @@ async function saveUser() {
   saving.value = true
   try {
     const payload = { ...form }
-    // Don't send empty password on update
     if (isEditing.value && !payload.password) delete payload.password
 
     if (isEditing.value) {
@@ -365,3 +392,9 @@ function showSnackbar(message, color = 'success') {
   snackbar.show    = true
 }
 </script>
+
+<style scoped>
+.inactive-row {
+  opacity: 0.4;
+}
+</style>

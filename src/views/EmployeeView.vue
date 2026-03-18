@@ -1,240 +1,307 @@
 <template>
-  <v-container class="py-8">
+  <div class="page-container">
 
-    <div class="mb-6">
-      <h1 class="text-h5 font-weight-bold">Employees</h1>
+    <!-- Page Header -->
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Employees</h1>
+      </div>
+      <v-btn
+        color="primary"
+        prepend-icon="mdi-plus"
+        @click="openAddDialog"
+        size="small"
+        style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 600; font-size: 0.8rem;"
+      >
+        Add Employee
+      </v-btn>
     </div>
 
-    <!-- Search & Filter -->
-    <v-row class="mb-4" align="center">
-      <v-col cols="12" sm="6">
-        <v-text-field
-          v-model="search"
-          placeholder="Search by Employee ID or by Name..."
-          prepend-inner-icon="mdi-magnify"
-          variant="outlined"
-          hide-details
-          clearable
-          density="compact"
-          @update:model-value="onSearchChange"
-        />
-      </v-col>
-      <v-col cols="12" sm="3">
-        <v-select
-          v-model="departmentFilter"
-          :items="departments"
-          item-title="name"
-          item-value="id"
-          placeholder="All Departments"
-          prepend-inner-icon="mdi-filter-outline"
-          variant="outlined"
-          hide-details
-          clearable
-          density="compact"
-          @update:model-value="onFilterChange"
-        />
-      </v-col>
-      <v-col cols="12" sm="3">
-        <v-select
-          v-model="statusFilter"
-          :items="statusOptions"
-          placeholder="All Status"
-          prepend-inner-icon="mdi-filter-outline"
-          variant="outlined"
-          hide-details
-          clearable
-          density="compact"
-          @update:model-value="onFilterChange"
-        />
-      </v-col>
-    </v-row>
+    <!-- Filter Bar -->
+    <div class="filter-bar">
+      <v-text-field
+        v-model="search"
+        placeholder="Search by Employee ID or by Name..."
+        prepend-inner-icon="mdi-magnify"
+        variant="outlined"
+        hide-details
+        clearable
+        density="compact"
+        class="filter-search"
+        @update:model-value="onSearchChange"
+      />
+      <v-select
+        v-model="departmentFilter"
+        :items="departments"
+        item-title="name"
+        item-value="id"
+        placeholder="All Departments"
+        prepend-inner-icon="mdi-office-building-outline"
+        variant="outlined"
+        hide-details
+        clearable
+        density="compact"
+        class="filter-select"
+        @update:model-value="onFilterChange"
+      />
+      <v-select
+        v-model="statusFilter"
+        :items="statusOptions"
+        placeholder="All Status"
+        prepend-inner-icon="mdi-account-filter-outline"
+        variant="outlined"
+        hide-details
+        clearable
+        density="compact"
+        class="filter-select"
+        @update:model-value="onFilterChange"
+      />
+    </div>
 
-    <v-row class="mb-3" align="center">
-      <v-col>
-        <p class="text-body-2 text-medium-emphasis">{{ totalElements }} employee{{ totalElements !== 1 ? 's' : '' }} found</p>
-      </v-col>
-      <v-col class="d-flex justify-end">
-        <v-btn color="primary" prepend-icon="mdi-plus" @click="openAddDialog">
-          Add Employee
-        </v-btn>
-      </v-col>
-    </v-row>
+    <!-- Table Card -->
+    <div class="table-card">
+      <div class="table-meta">
+        <span class="table-count">{{ totalElements }} employee{{ totalElements !== 1 ? 's' : '' }} found</span>
+      </div>
 
-    <!-- Table -->
-    <v-card elevation="1">
-      <v-progress-linear :active="loading" indeterminate color="primary" />
-      <v-table>
+      <v-progress-linear :active="loading" indeterminate color="primary" height="2" />
+
+      <v-table class="sys-table">
         <thead>
           <tr>
             <th>Employee ID</th>
             <th>Name</th>
-            <th>Department</th>
+            <th class="d-none d-sm-table-cell">Department</th>
             <th>Status</th>
             <th class="text-center">Actions</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-if="employees.length === 0">
-            <td colspan="5" class="text-center text-medium-emphasis py-6">No employees found.</td>
+          <tr v-if="employees.length === 0 && !loading">
+            <td colspan="5" class="empty-row">No employees found.</td>
           </tr>
-          <tr v-for="emp in employees" :key="emp.employeeId" :class="{ 'inactive-row': !emp.active }">
+          <tr
+            v-for="emp in employees"
+            :key="emp.employeeId"
+            :class="{ 'inactive-row': !emp.active }"
+          >
             <td>{{ emp.employeeId }}</td>
-            <td>{{ emp.firstName }} {{ emp.lastName }}</td>
-            <td>{{ emp.departmentName }}</td>
             <td>
-              <v-chip :color="emp.active ? 'success' : 'error'" size="small">
-                {{ emp.active ? 'Active' : 'Inactive' }}
-              </v-chip>
+              <div style="font-weight: 500;">{{ emp.firstName }} {{ emp.lastName }}</div>
+              <div class="d-sm-none" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
+                {{ emp.departmentName }}
+              </div>
             </td>
-            <td class="text-center">
-              <v-btn icon size="small" variant="text" @click="openViewDialog(emp)">
-                <v-icon>mdi-eye-outline</v-icon>
+            <td class="d-none d-sm-table-cell">{{ emp.departmentName }}</td>
+            <td>
+              <span class="status-badge" :class="emp.active ? 'status-active' : 'status-inactive'">
+                {{ emp.active ? 'Active' : 'Inactive' }}
+              </span>
+            </td>
+            <td class="text-center" style="white-space: nowrap;">
+              <v-btn icon size="x-small" variant="text" @click="openViewDialog(emp)" style="color: var(--text-secondary);">
+                <v-icon size="16">mdi-eye-outline</v-icon>
                 <v-tooltip activator="parent">View</v-tooltip>
               </v-btn>
-              <v-btn icon size="small" variant="text" @click="openEditDialog(emp)">
-                <v-icon>mdi-pencil-outline</v-icon>
+              <v-btn icon size="x-small" variant="text" @click="openEditDialog(emp)" style="color: var(--text-secondary);">
+                <v-icon size="16">mdi-pencil-outline</v-icon>
                 <v-tooltip activator="parent">Edit</v-tooltip>
               </v-btn>
-              <v-btn icon size="small" variant="text" :color="emp.active ? 'error' : 'success'" @click="confirmToggle(emp)">
-                <v-icon>{{ emp.active ? 'mdi-account-off-outline' : 'mdi-account-check-outline' }}</v-icon>
+              <v-btn
+                icon size="x-small" variant="text"
+                :style="{ color: emp.active ? '#B91C1C' : '#15803D' }"
+                @click="confirmToggle(emp)"
+              >
+                <v-icon size="16">{{ emp.active ? 'mdi-account-off-outline' : 'mdi-account-check-outline' }}</v-icon>
                 <v-tooltip activator="parent">{{ emp.active ? 'Deactivate' : 'Activate' }}</v-tooltip>
               </v-btn>
             </td>
           </tr>
         </tbody>
       </v-table>
-      <div v-if="totalPages > 1" class="d-flex justify-center mt-4">
+
+      <div v-if="totalPages > 1" class="table-pagination">
         <v-pagination
           v-model="page"
           :length="totalPages"
           :total-visible="5"
           color="primary"
+          density="compact"
           @update:model-value="fetchEmployees"
         />
       </div>
-    </v-card>
+    </div>
 
     <!-- ── View Dialog ── -->
     <v-dialog v-model="viewDialog" max-width="500">
-      <v-card v-if="selectedEmployee" class="pa-6">
-        <h2 class="text-h6 font-weight-bold mb-4">Employee Details</h2>
-        <v-divider class="mb-4" />
-        <v-row dense>
-          <v-col cols="6"><p class="text-caption text-medium-emphasis">Employee ID</p><p>{{ selectedEmployee.employeeId }}</p></v-col>
-          <v-col cols="6"><p class="text-caption text-medium-emphasis">Full Name</p><p>{{ selectedEmployee.firstName }} {{ selectedEmployee.lastName }}</p></v-col>
-          <v-col cols="6"><p class="text-caption text-medium-emphasis">Age</p><p>{{ selectedEmployee.age }}</p></v-col>
-          <v-col cols="6"><p class="text-caption text-medium-emphasis">Date of Birth</p><p>{{ selectedEmployee.dateOfBirth }}</p></v-col>
-          <v-col cols="6"><p class="text-caption text-medium-emphasis">Department</p><p>{{ selectedEmployee.departmentName }}</p></v-col>
-          <v-col cols="6"><p class="text-caption text-medium-emphasis">Salary</p><p>{{ formatCurrency(selectedEmployee.salary) }}</p></v-col>
-          <v-col cols="6">
-            <p class="text-caption text-medium-emphasis">Status</p>
-            <v-chip :color="selectedEmployee.active ? 'success' : 'error'" size="small">
-              {{ selectedEmployee.active ? 'Active' : 'Inactive' }}
-            </v-chip>
-          </v-col>
-        </v-row>
-        <div class="d-flex justify-end mt-6">
-          <v-btn variant="text" @click="viewDialog = false">Close</v-btn>
+      <div class="dialog-card" v-if="selectedEmployee">
+        <div class="dialog-header">
+          <h2 class="dialog-title">Employee Details</h2>
+          <v-btn icon size="small" variant="text" @click="viewDialog = false">
+            <v-icon size="18">mdi-close</v-icon>
+          </v-btn>
         </div>
-      </v-card>
+        <div class="dialog-body">
+          <div class="detail-grid">
+            <div>
+              <p class="detail-label">Employee ID</p>
+              <p class="detail-value">{{ selectedEmployee.employeeId }}</p>
+            </div>
+            <div>
+              <p class="detail-label">Full Name</p>
+              <p class="detail-value">{{ selectedEmployee.firstName }} {{ selectedEmployee.lastName }}</p>
+            </div>
+            <div>
+              <p class="detail-label">Age</p>
+              <p class="detail-value">{{ selectedEmployee.age }}</p>
+            </div>
+            <div>
+              <p class="detail-label">Date of Birth</p>
+              <p class="detail-value">{{ selectedEmployee.dateOfBirth }}</p>
+            </div>
+            <div>
+              <p class="detail-label">Department</p>
+              <p class="detail-value">{{ selectedEmployee.departmentName }}</p>
+            </div>
+            <div>
+              <p class="detail-label">Salary</p>
+              <p class="detail-value">{{ formatCurrency(selectedEmployee.salary) }}</p>
+            </div>
+            <div>
+              <p class="detail-label">Status</p>
+              <span class="status-badge" :class="selectedEmployee.active ? 'status-active' : 'status-inactive'">
+                {{ selectedEmployee.active ? 'Active' : 'Inactive' }}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="dialog-footer">
+          <v-btn variant="text" size="small" @click="viewDialog = false" style="font-size: 0.8rem;">Close</v-btn>
+        </div>
+      </div>
     </v-dialog>
 
     <!-- ── Add/Edit Dialog ── -->
     <v-dialog v-model="formDialog" max-width="500" persistent>
-      <v-card class="pa-6">
-        <h2 class="text-h6 font-weight-bold mb-4">{{ isEditing ? 'Update Employee' : 'Add Employee' }}</h2>
-        <v-divider class="mb-4" />
-        <v-form ref="employeeForm" v-model="formValid">
-          <v-row dense>
-            <v-col cols="6">
-              <v-text-field
-                v-model="form.firstName"
-                label="First Name*"
-                variant="outlined"
-                density="comfortable"
-                hide-details="auto"
-                class="mb-3"
-                :rules="[v => !!v || 'Required']"
-              />
-            </v-col>
-            <v-col cols="6">
-              <v-text-field
-                v-model="form.lastName"
-                label="Last Name*"
-                variant="outlined"
-                density="comfortable"
-                hide-details="auto"
-                class="mb-3"
-                :rules="[v => !!v || 'Required']"
-              />
-            </v-col>
-            <v-col cols="12">
-              <v-text-field
-                v-model="form.dateOfBirth"
-                label="Date of Birth*"
-                type="date"
-                variant="outlined"
-                density="comfortable"
-                hide-details="auto"
-                class="mb-3"
-                :rules="[v => !!v || 'Required']"
-              />
-            </v-col>
-            <v-col cols="12">
-              <v-select
-                v-model="form.departmentId"
-                :items="departments"
-                item-title="name"
-                item-value="id"
-                label="Department*"
-                variant="outlined"
-                density="comfortable"
-                hide-details="auto"
-                class="mb-3"
-                :rules="[v => !!v || 'Required']"
-              />
-            </v-col>
-            <v-col cols="12">
-              <v-text-field
-                v-model="form.salary"
-                label="Salary*"
-                type="number"
-                variant="outlined"
-                density="comfortable"
-                hide-details="auto"
-                class="mb-3"
-                :rules="[
-                  v => !!v || 'Required',
-                  v => Number(v) > 0 || 'Salary must be greater than zero'
-                ]"
-              />
-            </v-col>
-          </v-row>
-        </v-form>
-        <div class="d-flex ga-3 justify-end mt-2">
-          <v-btn variant="text" @click="closeFormDialog">Cancel</v-btn>
-          <v-btn color="primary" :loading="saving" @click="saveEmployee">
-            {{ isEditing ? 'Update' : 'Add' }}
+      <div class="dialog-card">
+        <div class="dialog-header">
+          <h2 class="dialog-title">{{ isEditing ? 'Update Employee' : 'Add Employee' }}</h2>
+          <v-btn icon size="small" variant="text" @click="closeFormDialog">
+            <v-icon size="18">mdi-close</v-icon>
           </v-btn>
         </div>
-      </v-card>
+        <div class="dialog-body">
+          <v-form ref="employeeForm" v-model="formValid">
+            <v-row dense>
+              <v-col cols="6">
+                <v-text-field
+                  v-model="form.firstName"
+                  label="First Name"
+                  variant="outlined"
+                  density="comfortable"
+                  hide-details="auto"
+                  class="mb-3"
+                  @keypress="restrictNameInput"
+                  :rules="nameRules"
+                />
+              </v-col>
+              <v-col cols="6">
+                <v-text-field
+                  v-model="form.lastName"
+                  label="Last Name"
+                  variant="outlined"
+                  density="comfortable"
+                  hide-details="auto"
+                  class="mb-3"
+                  @keypress="restrictNameInput"
+                  :rules="nameRules"
+                />
+              </v-col>
+              <v-col cols="12">
+                <v-text-field
+                  v-model="form.dateOfBirth"
+                  label="Date of Birth"
+                  type="date"
+                  variant="outlined"
+                  density="comfortable"
+                  hide-details="auto"
+                  class="mb-3"
+                  :rules="[v => !!v || 'Required']"
+                />
+              </v-col>
+              <v-col cols="12">
+                <v-select
+                  v-model="form.departmentId"
+                  :items="departments"
+                  item-title="name"
+                  item-value="id"
+                  label="Department"
+                  variant="outlined"
+                  density="comfortable"
+                  hide-details="auto"
+                  class="mb-3"
+                  :rules="[v => !!v || 'Required']"
+                />
+              </v-col>
+              <v-col cols="12">
+                <v-text-field
+                  v-model="form.salary"
+                  label="Salary"
+                  type="number"
+                  variant="outlined"
+                  density="comfortable"
+                  hide-details="auto"
+                  class="mb-3"
+                  :rules="[
+                    v => !!v || 'Required',
+                    v => Number(v) > 0 || 'Salary must be greater than zero'
+                  ]"
+                />
+              </v-col>
+            </v-row>
+          </v-form>
+        </div>
+        <div class="dialog-footer">
+          <v-btn variant="text" size="small" @click="closeFormDialog" style="font-size: 0.8rem;">Cancel</v-btn>
+          <v-btn color="primary" size="small" :loading="saving" @click="saveEmployee" style="font-size: 0.8rem; font-weight: 600;">
+            {{ isEditing ? 'Update' : 'Add Employee' }}
+          </v-btn>
+        </div>
+      </div>
     </v-dialog>
 
     <!-- ── Toggle Status Confirm Dialog ── -->
     <v-dialog v-model="toggleDialog" max-width="400">
-      <v-card v-if="selectedEmployee" class="pa-6">
-        <h2 class="text-h6 font-weight-bold mb-2">Confirm</h2>
-        <p class="text-medium-emphasis mb-6">
-          Are you sure you want to {{ selectedEmployee.active ? 'deactivate' : 'activate' }}
-          <strong>{{ selectedEmployee.firstName }} {{ selectedEmployee.lastName }}</strong>?
-        </p>
-        <div class="d-flex ga-3 justify-end">
-          <v-btn variant="text" @click="toggleDialog = false">Cancel</v-btn>
-          <v-btn :color="selectedEmployee.active ? 'error' : 'success'" :loading="saving" @click="toggleStatus">
+      <div class="dialog-card" v-if="selectedEmployee">
+        <div class="dialog-header">
+          <h2 class="dialog-title">Confirm Action</h2>
+          <v-btn icon size="small" variant="text" @click="toggleDialog = false">
+            <v-icon size="18">mdi-close</v-icon>
+          </v-btn>
+        </div>
+        <div class="dialog-body">
+          <p class="dialog-text">
+            Are you sure you want to
+            <strong>{{ selectedEmployee.active ? 'deactivate' : 'activate' }}</strong>
+            <strong>{{ selectedEmployee.firstName }} {{ selectedEmployee.lastName }}</strong>?
+            {{ selectedEmployee.active
+              ? 'This will prevent them from accessing the system.'
+              : 'This will restore their access to the system.' }}
+          </p>
+        </div>
+        <div class="dialog-footer">
+          <v-btn variant="text" size="small" @click="toggleDialog = false" style="font-size: 0.8rem;">Cancel</v-btn>
+          <v-btn
+            :color="selectedEmployee.active ? 'error' : 'success'"
+            size="small"
+            :loading="saving"
+            @click="toggleStatus"
+            style="font-size: 0.8rem; font-weight: 600;"
+          >
             {{ selectedEmployee.active ? 'Deactivate' : 'Activate' }}
           </v-btn>
         </div>
-      </v-card>
+      </div>
     </v-dialog>
 
     <!-- Snackbar -->
@@ -243,11 +310,11 @@
       {{ snackbar.message }}
     </v-snackbar>
 
-  </v-container>
+  </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { api } from '@/services/api'
 
 // ── State ──
@@ -259,22 +326,20 @@ const search           = ref('')
 const departmentFilter = ref(null)
 const statusFilter     = ref(null)
 const statusOptions    = ['Active', 'Inactive']
+const page             = ref(1)
+const totalPages       = ref(0)
+const totalElements    = ref(0)
+const pageSize         = ref(10)
 
 let searchTimeout = null
 
-const viewDialog   = ref(false)
-const formDialog   = ref(false)
-const toggleDialog = ref(false)
-const isEditing    = ref(false)
+const viewDialog       = ref(false)
+const formDialog       = ref(false)
+const toggleDialog     = ref(false)
+const isEditing        = ref(false)
 const selectedEmployee = ref(null)
-
-const employeeForm = ref(null)
-const formValid    = ref(false)
-
-const page = ref(1)
-const totalPages = ref(0)
-const totalElements = ref(0)
-const pageSize = ref(10)
+const employeeForm     = ref(null)
+const formValid        = ref(false)
 
 const form = reactive({
   firstName: '',
@@ -286,14 +351,19 @@ const form = reactive({
 
 const snackbar = reactive({ show: false, message: '', color: 'success' })
 
-// ── Computed filter ──
-const filteredEmployees = computed(() => {
-  return employees.value.filter(emp => {
-    if (statusFilter.value === 'Active' && !emp.active) return false
-    if (statusFilter.value === 'Inactive' && emp.active) return false
-    return true
-  })
-})
+// ── Validation ──
+const nameRules = [
+  v => !!v || 'Required',
+  v => /[a-zA-ZÀ-ÿ]/.test(v) || 'Must contain at least 1 letter',
+  v => /^[a-zA-ZÀ-ÿ' \-]{2,50}$/.test(v) || 'Only letters, spaces, hyphens, apostrophes (2–50 chars)',
+]
+
+function restrictNameInput(event) {
+  const char = String.fromCharCode(event.charCode)
+  if (!/[a-zA-ZÀ-ÿ' \-]/.test(char)) {
+    event.preventDefault()
+  }
+}
 
 // ── Lifecycle ──
 onMounted(() => {
@@ -314,8 +384,8 @@ async function fetchEmployees() {
     params.append('size', pageSize.value)
 
     const data = await api.get(`/employees/search-filter?${params.toString()}`, true)
-    employees.value = data.content
-    totalPages.value = data.totalPages
+    employees.value     = data.content
+    totalPages.value    = data.totalPages
     totalElements.value = data.totalElements
   } catch (err) {
     showSnackbar(err.message || 'Failed to load employees.', 'error')
@@ -326,7 +396,8 @@ async function fetchEmployees() {
 
 async function fetchDepartments() {
   try {
-    departments.value = await api.get('/departments', true)
+    const data = await api.get('/departments', true)
+    departments.value = data.filter(d => d.active)
   } catch (err) {
     showSnackbar(err.message || 'Failed to load departments.', 'error')
   }
@@ -334,7 +405,10 @@ async function fetchDepartments() {
 
 function onSearchChange() {
   clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => fetchEmployees(), 400)
+  searchTimeout = setTimeout(() => {
+    page.value = 1
+    fetchEmployees()
+  }, 400)
 }
 
 function onFilterChange() {
@@ -355,14 +429,14 @@ function openAddDialog() {
 }
 
 function openEditDialog(emp) {
-  isEditing.value = true
+  isEditing.value        = true
   selectedEmployee.value = emp
-  form.firstName    = emp.firstName
-  form.lastName     = emp.lastName
-  form.dateOfBirth  = emp.dateOfBirth
-  form.departmentId = departments.value.find(d => d.name === emp.departmentName)?.id || null
-  form.salary       = emp.salary
-  formDialog.value  = true
+  form.firstName         = emp.firstName
+  form.lastName          = emp.lastName
+  form.dateOfBirth       = emp.dateOfBirth
+  form.departmentId      = departments.value.find(d => d.name === emp.departmentName)?.id || null
+  form.salary            = emp.salary
+  formDialog.value       = true
 }
 
 function closeFormDialog() {
@@ -439,8 +513,6 @@ function showSnackbar(message, color = 'success') {
 }
 </script>
 
-<style>
-.inactive-row {
-  opacity: 0.4;
-}
+<style scoped>
+.inactive-row td { opacity: 0.4; }
 </style>

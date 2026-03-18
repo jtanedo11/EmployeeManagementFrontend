@@ -1,11 +1,16 @@
 <template>
-  <v-container class="py-8">
+  <div class="page-container">
 
-    <div class="mb-6">
-      <h1 class="text-h5 font-weight-bold">Reports</h1>
+    <!-- Page Header -->
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Reports</h1>
+        <p class="page-subtitle">View and export employee reports</p>
+      </div>
     </div>
 
-    <v-tabs v-model="activeTab" color="primary" class="mb-6">
+    <!-- Tabs -->
+    <v-tabs v-model="activeTab" color="primary" class="mb-6" density="compact">
       <v-tab value="department">By Department</v-tab>
       <v-tab value="age">By Age</v-tab>
     </v-tabs>
@@ -16,195 +21,273 @@
       <v-tabs-window-item value="department">
 
         <!-- Filter + Export -->
-        <v-row class="mb-6" align="center">
-          <v-col cols="12" sm="4">
-            <v-select
-              v-model="selectedDepartment"
-              :items="departments"
-              item-title="name"
-              item-value="id"
-              placeholder="All Departments"
-              prepend-inner-icon="mdi-domain"
-              variant="outlined"
-              density="comfortable"
-              hide-details
-              clearable
-              @update:model-value="onDepartmentChange"
-            />
-          </v-col>
-          <v-col cols="12" sm="8" class="d-flex justify-end ga-2">
-            <v-btn variant="outlined" prepend-icon="mdi-file-delimited-outline" @click="exportDeptCSV">
+        <div class="filter-bar mb-6">
+          <v-select
+            v-model="selectedDepartment"
+            :items="departments"
+            item-title="name"
+            item-value="id"
+            placeholder="All Departments"
+            prepend-inner-icon="mdi-office-building-outline"
+            variant="outlined"
+            density="compact"
+            hide-details
+            clearable
+            class="filter-select"
+            @update:model-value="onDepartmentChange"
+          />
+          <v-select
+            v-model="deptStatusFilter"
+            :items="statusOptions"
+            placeholder="All Status"
+            prepend-inner-icon="mdi-account-filter-outline"
+            variant="outlined"
+            density="compact"
+            hide-details
+            clearable
+            class="filter-select"
+            style="max-width: 200px;"
+            @update:model-value="onDeptStatusChange"
+          />
+          <div style="display: flex; gap: 8px; flex-shrink: 0; margin-left: auto;">
+            <v-btn variant="outlined" prepend-icon="mdi-file-delimited-outline" size="small" @click="exportDeptCSV" style="font-size: 0.8rem; font-weight: 600;">
               Export CSV
             </v-btn>
-            <v-btn variant="outlined" prepend-icon="mdi-file-pdf-box" color="error" @click="exportDeptPDF">
+            <v-btn variant="outlined" prepend-icon="mdi-file-pdf-box" color="error" size="small" @click="exportDeptPDF" style="font-size: 0.8rem; font-weight: 600;">
               Export PDF
             </v-btn>
-          </v-col>
-        </v-row>
+          </div>
+        </div>
 
         <!-- Stats Cards -->
-        <v-row class="mb-6">
+        <v-row class="mb-6" dense>
           <v-col cols="12" sm="6">
-            <v-card elevation="1" class="pa-4">
-              <p class="text-caption text-medium-emphasis mb-1">Average Salary</p>
-              <p v-if="loadingStats" class="text-h6">
+            <div style="background: white; border: 1px solid var(--border); border-radius: 10px; padding: 20px;">
+              <p class="detail-label">Average Salary</p>
+              <p v-if="loadingStats" style="margin: 6px 0 4px;">
                 <v-progress-circular indeterminate size="20" width="2" color="primary" />
               </p>
-              <p v-else class="text-h6 font-weight-bold">{{ formatCurrency(avgSalary) }}</p>
-              <p class="text-caption text-medium-emphasis mt-1">
+              <p v-else style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin: 6px 0 4px;">
+                {{ formatCurrency(avgSalary) }}
+              </p>
+              <p class="detail-label" style="text-transform: none; letter-spacing: 0;">
                 {{ selectedDepartment ? selectedDepartmentName : 'All Departments' }}
               </p>
-            </v-card>
+            </div>
           </v-col>
           <v-col cols="12" sm="6">
-            <v-card elevation="1" class="pa-4">
-              <p class="text-caption text-medium-emphasis mb-1">Average Age</p>
-              <p v-if="loadingStats" class="text-h6">
+            <div style="background: white; border: 1px solid var(--border); border-radius: 10px; padding: 20px;">
+              <p class="detail-label">Average Age</p>
+              <p v-if="loadingStats" style="margin: 6px 0 4px;">
                 <v-progress-circular indeterminate size="20" width="2" color="primary" />
               </p>
-              <p v-else class="text-h6 font-weight-bold">{{ avgAge ? avgAge.toFixed(1) + ' yrs' : '—' }}</p>
-              <p class="text-caption text-medium-emphasis mt-1">
+              <p v-else style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin: 6px 0 4px;">
+                {{ avgAge ? avgAge.toFixed(1) + ' yrs' : '—' }}
+              </p>
+              <p class="detail-label" style="text-transform: none; letter-spacing: 0;">
                 {{ selectedDepartment ? selectedDepartmentName : 'All Departments' }}
               </p>
-            </v-card>
+            </div>
           </v-col>
         </v-row>
 
-        <v-row class="mb-3">
-          <v-col>
-            <p class="text-body-2 text-medium-emphasis">
-              {{ deptEmployees.length }} employee{{ deptEmployees.length !== 1 ? 's' : '' }} found
-            </p>
-          </v-col>
-        </v-row>
+        <!-- Table Card -->
+        <div class="table-card">
+          <div class="table-meta">
+            <span class="table-count">
+              {{ deptTotalElements }} employee{{ deptTotalElements !== 1 ? 's' : '' }} found
+            </span>
+          </div>
 
-        <!-- Table -->
-        <v-card elevation="1">
-          <v-progress-linear :active="loadingDeptEmployees" indeterminate color="primary" />
-          <v-table>
+          <v-progress-linear :active="loadingDeptEmployees" indeterminate color="primary" height="2" />
+
+          <v-table class="sys-table">
             <thead>
               <tr>
                 <th>Employee ID</th>
                 <th>Name</th>
-                <th>Age</th>
-                <th>Department</th>
-                <th>Salary</th>
+                <th class="d-none d-sm-table-cell">Age</th>
+                <th class="d-none d-md-table-cell">Department</th>
+                <th class="d-none d-sm-table-cell">Salary</th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="deptEmployees.length === 0 && !loadingDeptEmployees">
-                <td colspan="6" class="text-center text-medium-emphasis py-6">No employees found.</td>
+                <td colspan="6" class="empty-row">No employees found.</td>
               </tr>
               <tr v-for="emp in deptEmployees" :key="emp.employeeId" :class="{ 'inactive-row': !emp.active }">
                 <td>{{ emp.employeeId }}</td>
-                <td>{{ emp.firstName }} {{ emp.lastName }}</td>
-                <td>{{ emp.age }}</td>
-                <td>{{ emp.departmentName }}</td>
-                <td>{{ formatCurrency(emp.salary) }}</td>
-                <td>{{ emp.active ? 'Active' : 'Inactive' }}</td>
+                <td>
+                  <div style="font-weight: 500;">{{ emp.firstName }} {{ emp.lastName }}</div>
+                  <div class="d-sm-none" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
+                    {{ emp.departmentName }} · {{ emp.age }} yrs
+                  </div>
+                </td>
+                <td class="d-none d-sm-table-cell">{{ emp.age }}</td>
+                <td class="d-none d-md-table-cell">{{ emp.departmentName }}</td>
+                <td class="d-none d-sm-table-cell">{{ formatCurrency(emp.salary) }}</td>
+                <td>
+                  <span class="status-badge" :class="emp.active ? 'status-active' : 'status-inactive'">
+                    {{ emp.active ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
               </tr>
             </tbody>
           </v-table>
-        </v-card>
+
+          <div v-if="deptTotalPages > 1" class="table-pagination">
+            <v-pagination
+              v-model="deptPage"
+              :length="deptTotalPages"
+              :total-visible="5"
+              color="primary"
+              density="compact"
+              @update:model-value="fetchDeptEmployees"
+            />
+          </div>
+        </div>
 
       </v-tabs-window-item>
 
       <!-- ── Tab 2: By Age ── -->
       <v-tabs-window-item value="age">
 
-        <v-row class="mb-6" align="center">
-          <v-col cols="12" sm="4">
-            <v-btn-toggle v-model="ageSortOrder" color="primary" mandatory variant="outlined" density="comfortable">
-              <v-btn value="asc">
-                <v-icon start>mdi-sort-ascending</v-icon>
-                Youngest First
-              </v-btn>
-              <v-btn value="desc">
-                <v-icon start>mdi-sort-descending</v-icon>
-                Oldest First
-              </v-btn>
-            </v-btn-toggle>
-          </v-col>
-          <v-col cols="12" sm="8" class="d-flex justify-end ga-2">
-            <v-btn variant="outlined" prepend-icon="mdi-file-delimited-outline" @click="exportAgeCSV">
+        <!-- Sort + Export -->
+        <div class="filter-bar mb-6">
+          <v-btn-toggle
+            v-model="ageSortOrder"
+            color="primary"
+            mandatory
+            variant="outlined"
+            density="compact"
+            style="flex-shrink: 0;"
+            @update:model-value="onAgeSortChange"
+          >
+            <v-btn value="asc" style="font-size: 0.8rem;">
+              <v-icon start size="16">mdi-sort-ascending</v-icon>
+              Youngest First
+            </v-btn>
+            <v-btn value="desc" style="font-size: 0.8rem;">
+              <v-icon start size="16">mdi-sort-descending</v-icon>
+              Oldest First
+            </v-btn>
+          </v-btn-toggle>
+          <div style="display: flex; gap: 8px; flex-shrink: 0; margin-left: auto; align-items: center;">
+            <div style="width: 200px;">
+              <v-select
+                v-model="ageStatusFilter"
+                :items="statusOptions"
+                placeholder="All Status"
+                prepend-inner-icon="mdi-account-filter-outline"
+                variant="outlined"
+                density="compact"
+                hide-details
+                clearable
+                @update:model-value="onAgeStatusChange"
+              />
+            </div>
+            <v-btn variant="outlined" prepend-icon="mdi-file-delimited-outline" size="small" @click="exportAgeCSV" style="font-size: 0.8rem; font-weight: 600;">
               Export CSV
             </v-btn>
-            <v-btn variant="outlined" prepend-icon="mdi-file-pdf-box" color="error" @click="exportAgePDF">
+            <v-btn variant="outlined" prepend-icon="mdi-file-pdf-box" color="error" size="small" @click="exportAgePDF" style="font-size: 0.8rem; font-weight: 600;">
               Export PDF
             </v-btn>
-          </v-col>
-        </v-row>
+          </div>
+        </div>
 
         <!-- Stats Cards -->
-        <v-row class="mb-6">
+        <v-row class="mb-6" dense>
           <v-col cols="12" sm="6">
-            <v-card elevation="1" class="pa-4">
-              <p class="text-caption text-medium-emphasis mb-1">Overall Average Salary</p>
-              <p v-if="loadingOverallStats" class="text-h6">
+            <div style="background: white; border: 1px solid var(--border); border-radius: 10px; padding: 20px;">
+              <p class="detail-label">Overall Average Salary</p>
+              <p v-if="loadingOverallStats" style="margin: 6px 0 4px;">
                 <v-progress-circular indeterminate size="20" width="2" color="primary" />
               </p>
-              <p v-else class="text-h6 font-weight-bold">{{ formatCurrency(overallAvgSalary) }}</p>
-              <p class="text-caption text-medium-emphasis mt-1">All Departments</p>
-            </v-card>
+              <p v-else style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin: 6px 0 4px;">
+                {{ formatCurrency(overallAvgSalary) }}
+              </p>
+              <p class="detail-label" style="text-transform: none; letter-spacing: 0;">All Departments</p>
+            </div>
           </v-col>
           <v-col cols="12" sm="6">
-            <v-card elevation="1" class="pa-4">
-              <p class="text-caption text-medium-emphasis mb-1">Overall Average Age</p>
-              <p v-if="loadingOverallStats" class="text-h6">
+            <div style="background: white; border: 1px solid var(--border); border-radius: 10px; padding: 20px;">
+              <p class="detail-label">Overall Average Age</p>
+              <p v-if="loadingOverallStats" style="margin: 6px 0 4px;">
                 <v-progress-circular indeterminate size="20" width="2" color="primary" />
               </p>
-              <p v-else class="text-h6 font-weight-bold">{{ overallAvgAge ? overallAvgAge.toFixed(1) + ' yrs' : '—' }}</p>
-              <p class="text-caption text-medium-emphasis mt-1">All Departments</p>
-            </v-card>
+              <p v-else style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin: 6px 0 4px;">
+                {{ overallAvgAge ? overallAvgAge.toFixed(1) + ' yrs' : '—' }}
+              </p>
+              <p class="detail-label" style="text-transform: none; letter-spacing: 0;">All Departments</p>
+            </div>
           </v-col>
         </v-row>
 
-        <v-row class="mb-3">
-          <v-col>
-            <p class="text-body-2 text-medium-emphasis">
-              {{ sortedAgeEmployees.length }} employee{{ sortedAgeEmployees.length !== 1 ? 's' : '' }} found
-            </p>
-          </v-col>
-        </v-row>
+        <!-- Table Card -->
+        <div class="table-card">
+          <div class="table-meta">
+            <span class="table-count">
+              {{ ageTotalElements }} employee{{ ageTotalElements !== 1 ? 's' : '' }} found
+            </span>
+          </div>
 
-        <!-- Table -->
-        <v-card elevation="1">
-          <v-progress-linear :active="loadingAgeEmployees" indeterminate color="primary" />
-          <v-table>
+          <v-progress-linear :active="loadingAgeEmployees" indeterminate color="primary" height="2" />
+
+          <v-table class="sys-table">
             <thead>
               <tr>
                 <th>Employee ID</th>
                 <th>Name</th>
                 <th>Age</th>
-                <th>Date of Birth</th>
-                <th>Department</th>
-                <th>Salary</th>
+                <th class="d-none d-sm-table-cell">Date of Birth</th>
+                <th class="d-none d-md-table-cell">Department</th>
+                <th class="d-none d-sm-table-cell">Salary</th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-if="sortedAgeEmployees.length === 0 && !loadingAgeEmployees">
-                <td colspan="7" class="text-center text-medium-emphasis py-6">No employees found.</td>
+              <tr v-if="ageEmployees.length === 0 && !loadingAgeEmployees">
+                <td colspan="7" class="empty-row">No employees found.</td>
               </tr>
-              <tr v-for="emp in sortedAgeEmployees" :key="emp.employeeId" :class="{ 'inactive-row': !emp.active }">
+              <tr v-for="emp in ageEmployees" :key="emp.employeeId" :class="{ 'inactive-row': !emp.active }">
                 <td>{{ emp.employeeId }}</td>
-                <td>{{ emp.firstName }} {{ emp.lastName }}</td>
+                <td>
+                  <div style="font-weight: 500;">{{ emp.firstName }} {{ emp.lastName }}</div>
+                  <div class="d-md-none" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
+                    {{ emp.departmentName }}
+                  </div>
+                </td>
                 <td>{{ emp.age }}</td>
-                <td>{{ formatDate(emp.dateOfBirth) }}</td>
-                <td>{{ emp.departmentName }}</td>
-                <td>{{ formatCurrency(emp.salary) }}</td>
-                <td>{{ emp.active ? 'Active' : 'Inactive' }}</td>
+                <td class="d-none d-sm-table-cell">{{ formatDate(emp.dateOfBirth) }}</td>
+                <td class="d-none d-md-table-cell">{{ emp.departmentName }}</td>
+                <td class="d-none d-sm-table-cell">{{ formatCurrency(emp.salary) }}</td>
+                <td>
+                  <span class="status-badge" :class="emp.active ? 'status-active' : 'status-inactive'">
+                    {{ emp.active ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
               </tr>
             </tbody>
           </v-table>
-        </v-card>
+
+          <div v-if="ageTotalPages > 1" class="table-pagination">
+            <v-pagination
+              v-model="agePage"
+              :length="ageTotalPages"
+              :total-visible="5"
+              color="primary"
+              density="compact"
+              @update:model-value="fetchAgeEmployees"
+            />
+          </div>
+        </div>
 
       </v-tabs-window-item>
 
     </v-tabs-window>
 
-  </v-container>
+  </div>
 </template>
 
 <script setup>
@@ -214,10 +297,17 @@ import { api } from '@/services/api'
 // ── Tabs ──
 const activeTab = ref('department')
 
+// ── Shared ──
+const statusOptions = ['Active', 'Inactive']
+
 // ── Department Tab ──
 const departments          = ref([])
 const selectedDepartment   = ref(null)
+const deptStatusFilter     = ref(null)
 const deptEmployees        = ref([])
+const deptPage             = ref(1)
+const deptTotalPages       = ref(0)
+const deptTotalElements    = ref(0)
 const avgSalary            = ref(null)
 const avgAge               = ref(null)
 const loadingStats         = ref(false)
@@ -229,22 +319,16 @@ const selectedDepartmentName = computed(() => {
 })
 
 // ── Age Tab ──
-// Backend returns sorted by dateOfBirth ASC = oldest birth year first = oldest person first
-// So 'asc' (youngest first) = reversed, 'desc' (oldest first) = as-is from backend
 const ageEmployees        = ref([])
+const ageStatusFilter     = ref(null)
+const agePage             = ref(1)
+const ageTotalPages       = ref(0)
+const ageTotalElements    = ref(0)
 const ageSortOrder        = ref('asc')
 const overallAvgSalary    = ref(null)
 const overallAvgAge       = ref(null)
 const loadingAgeEmployees = ref(false)
 const loadingOverallStats = ref(false)
-
-const sortedAgeEmployees = computed(() => {
-  // Backend sorts by dateOfBirth ASC = oldest first
-  // 'asc' = youngest first = reverse the array
-  // 'desc' = oldest first = keep as-is
-  if (ageSortOrder.value === 'asc') return [...ageEmployees.value].reverse()
-  return ageEmployees.value
-})
 
 // ── Lifecycle ──
 onMounted(() => {
@@ -290,11 +374,25 @@ async function fetchStats() {
 async function fetchDeptEmployees() {
   loadingDeptEmployees.value = true
   try {
+    const activeParam = deptStatusFilter.value === 'Active'   ? '&active=true'
+                      : deptStatusFilter.value === 'Inactive' ? '&active=false' : ''
+
     if (selectedDepartment.value) {
-      deptEmployees.value = await api.get(`/employees/report/department/${selectedDepartment.value}`, true)
+      const data = await api.get(
+        `/employees/report/department/${selectedDepartment.value}/paged?page=${deptPage.value - 1}&size=10${activeParam}`,
+        true
+      )
+      deptEmployees.value     = data.content
+      deptTotalPages.value    = data.totalPages
+      deptTotalElements.value = data.totalElements
     } else {
-      const data = await api.get('/employees/search-filter?page=0&size=1000', true)
-      deptEmployees.value = data.content
+      const data = await api.get(
+        `/employees/search-filter?page=${deptPage.value - 1}&size=10${activeParam}`,
+        true
+      )
+      deptEmployees.value     = data.content
+      deptTotalPages.value    = data.totalPages
+      deptTotalElements.value = data.totalElements
     }
   } catch (err) {
     console.error('Failed to load department employees', err)
@@ -306,7 +404,17 @@ async function fetchDeptEmployees() {
 async function fetchAgeEmployees() {
   loadingAgeEmployees.value = true
   try {
-    ageEmployees.value = await api.get('/employees/report/age', true)
+    const activeParam = ageStatusFilter.value === 'Active'   ? '&active=true'
+                      : ageStatusFilter.value === 'Inactive' ? '&active=false' : ''
+    const data = await api.get(
+      `/employees/report/age/paged?page=${agePage.value - 1}&size=10${activeParam}`,
+      true
+    )
+    ageEmployees.value     = ageSortOrder.value === 'asc'
+      ? [...data.content].reverse()
+      : data.content
+    ageTotalPages.value    = data.totalPages
+    ageTotalElements.value = data.totalElements
   } catch (err) {
     console.error('Failed to load age report', err)
   } finally {
@@ -330,27 +438,37 @@ async function fetchOverallStats() {
   }
 }
 
+// ── Filter handlers ──
 function onDepartmentChange() {
+  deptPage.value = 1
   fetchStats()
   fetchDeptEmployees()
+}
+
+function onDeptStatusChange() {
+  deptPage.value = 1
+  fetchDeptEmployees()
+}
+
+function onAgeSortChange() {
+  agePage.value = 1
+  fetchAgeEmployees()
+}
+
+function onAgeStatusChange() {
+  agePage.value = 1
+  fetchAgeEmployees()
 }
 
 // ── CSV Export ──
 function downloadCSV(filename, headers, rows, statsRows) {
   const lines = []
-
-  // Stats section
   if (statsRows.length > 0) {
     statsRows.forEach(([label, value]) => lines.push(`"${label}","${value}"`))
     lines.push('')
   }
-
-  // Headers (bold not supported in CSV but we add them clearly)
   lines.push(headers.map(h => `"${h}"`).join(','))
-
-  // Rows
   rows.forEach(row => lines.push(row.map(cell => `"${cell ?? ''}"`).join(',')))
-
   const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
   const url  = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -362,25 +480,20 @@ function downloadCSV(filename, headers, rows, statsRows) {
 
 // ── PDF Export ──
 async function downloadPDF(title, subtitle, headers, rows, statsRows, colWidths) {
-  const { default: jsPDF } = await import('jspdf')
+  const { default: jsPDF }     = await import('jspdf')
   const { default: autoTable } = await import('jspdf-autotable')
-
   const doc = new jsPDF({ orientation: 'landscape' })
 
-  // Title
   doc.setFontSize(16)
   doc.setFont('helvetica', 'bold')
   doc.text('Employee Management System', 14, 16)
-
   doc.setFontSize(13)
   doc.text(title, 14, 24)
-
   doc.setFontSize(10)
   doc.setFont('helvetica', 'normal')
   doc.text(subtitle, 14, 31)
   doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 37)
 
-  // Stats table
   if (statsRows.length > 0) {
     autoTable(doc, {
       startY: 43,
@@ -394,7 +507,6 @@ async function downloadPDF(title, subtitle, headers, rows, statsRows, colWidths)
     })
   }
 
-  // Employee table
   autoTable(doc, {
     startY: doc.lastAutoTable ? doc.lastAutoTable.finalY + 10 : 53,
     head: [headers],
@@ -411,103 +523,74 @@ async function downloadPDF(title, subtitle, headers, rows, statsRows, colWidths)
 
 // ── Department Exports ──
 function exportDeptCSV() {
-  const label = selectedDepartment.value ? selectedDepartmentName.value : 'All Departments'
+  const label     = selectedDepartment.value ? selectedDepartmentName.value : 'All Departments'
   const statsRows = [
-    ['Average Salary', formatCurrency(avgSalary.value)],
-    ['Average Age',    avgAge.value ? avgAge.value.toFixed(1) + ' yrs' : '—'],
-    ['Department',     label],
-    ['Total Employees', deptEmployees.value.length],
+    ['Average Salary',  formatCurrency(avgSalary.value)],
+    ['Average Age',     avgAge.value ? avgAge.value.toFixed(1) + ' yrs' : '—'],
+    ['Department',      label],
+    ['Total Employees', deptTotalElements.value],
   ]
   const headers = ['Employee ID', 'First Name', 'Last Name', 'Age', 'Department', 'Salary', 'Status']
-  const rows = deptEmployees.value.map(emp => [
-    emp.employeeId,
-    emp.firstName,
-    emp.lastName,
-    emp.age,
-    emp.departmentName,
-    formatCurrency(emp.salary),
-    emp.active ? 'Active' : 'Inactive',
+  const rows    = deptEmployees.value.map(emp => [
+    emp.employeeId, emp.firstName, emp.lastName, emp.age,
+    emp.departmentName, formatCurrency(emp.salary), emp.active ? 'Active' : 'Inactive',
   ])
   downloadCSV(`Department_Report_${label}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, statsRows)
 }
 
 async function exportDeptPDF() {
-  const label = selectedDepartment.value ? selectedDepartmentName.value : 'All Departments'
-  const headers = ['Employee ID', 'Name', 'Age', 'Department', 'Salary', 'Status']
-  const rows = deptEmployees.value.map(emp => [
-    emp.employeeId,
-    `${emp.firstName} ${emp.lastName}`,
-    emp.age,
-    emp.departmentName,
-    formatCurrency(emp.salary),
-    emp.active ? 'Active' : 'Inactive',
+  const label     = selectedDepartment.value ? selectedDepartmentName.value : 'All Departments'
+  const headers   = ['Employee ID', 'Name', 'Age', 'Department', 'Salary', 'Status']
+  const rows      = deptEmployees.value.map(emp => [
+    emp.employeeId, `${emp.firstName} ${emp.lastName}`, emp.age,
+    emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
   ])
   const statsRows = [
     ['Average Salary',  formatCurrency(avgSalary.value)],
     ['Average Age',     avgAge.value ? avgAge.value.toFixed(1) + ' yrs' : '—'],
     ['Department',      label],
-    ['Total Employees', String(deptEmployees.value.length)],
+    ['Total Employees', String(deptTotalElements.value)],
   ]
   const colWidths = {
-    0: { cellWidth: 30 },  // Employee ID
-    1: { cellWidth: 50 },  // Name
-    2: { cellWidth: 15 },  // Age
-    3: { cellWidth: 50 },  // Department
-    4: { cellWidth: 40 },  // Salary
-    5: { cellWidth: 20 },  // Status
+    0: { cellWidth: 30 }, 1: { cellWidth: 50 }, 2: { cellWidth: 15 },
+    3: { cellWidth: 50 }, 4: { cellWidth: 40 }, 5: { cellWidth: 20 },
   }
   await downloadPDF('Department Report', label, headers, rows, statsRows, colWidths)
 }
 
 // ── Age Exports ──
 function exportAgeCSV() {
-  const label = ageSortOrder.value === 'asc' ? 'Youngest First' : 'Oldest First'
+  const label     = ageSortOrder.value === 'asc' ? 'Youngest First' : 'Oldest First'
   const statsRows = [
     ['Overall Average Salary', formatCurrency(overallAvgSalary.value)],
     ['Overall Average Age',    overallAvgAge.value ? overallAvgAge.value.toFixed(1) + ' yrs' : '—'],
     ['Sort Order',             label],
-    ['Total Employees',        sortedAgeEmployees.value.length],
+    ['Total Employees',        ageTotalElements.value],
   ]
   const headers = ['Employee ID', 'First Name', 'Last Name', 'Age', 'Date of Birth', 'Department', 'Salary', 'Status']
-  const rows = sortedAgeEmployees.value.map(emp => [
-    emp.employeeId,
-    emp.firstName,
-    emp.lastName,
-    emp.age,
-    formatDate(emp.dateOfBirth),
-    emp.departmentName,
-    formatCurrency(emp.salary),
-    emp.active ? 'Active' : 'Inactive',
+  const rows    = ageEmployees.value.map(emp => [
+    emp.employeeId, emp.firstName, emp.lastName, emp.age,
+    formatDate(emp.dateOfBirth), emp.departmentName, formatCurrency(emp.salary), emp.active ? 'Active' : 'Inactive',
   ])
   downloadCSV(`Age_Report_${label.replace(/ /g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, statsRows)
 }
 
 async function exportAgePDF() {
-  const label = ageSortOrder.value === 'asc' ? 'Youngest First' : 'Oldest First'
-  const headers = ['Employee ID', 'Name', 'Age', 'Date of Birth', 'Department', 'Salary', 'Status']
-  const rows = sortedAgeEmployees.value.map(emp => [
-    emp.employeeId,
-    `${emp.firstName} ${emp.lastName}`,
-    emp.age,
-    formatDate(emp.dateOfBirth),
-    emp.departmentName,
-    formatCurrency(emp.salary),
-    emp.active ? 'Active' : 'Inactive',
+  const label     = ageSortOrder.value === 'asc' ? 'Youngest First' : 'Oldest First'
+  const headers   = ['Employee ID', 'Name', 'Age', 'Date of Birth', 'Department', 'Salary', 'Status']
+  const rows      = ageEmployees.value.map(emp => [
+    emp.employeeId, `${emp.firstName} ${emp.lastName}`, emp.age,
+    formatDate(emp.dateOfBirth), emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
   ])
   const statsRows = [
     ['Overall Average Salary', formatCurrency(overallAvgSalary.value)],
     ['Overall Average Age',    overallAvgAge.value ? overallAvgAge.value.toFixed(1) + ' yrs' : '—'],
     ['Sort Order',             label],
-    ['Total Employees',        String(sortedAgeEmployees.value.length)],
+    ['Total Employees',        String(ageTotalElements.value)],
   ]
   const colWidths = {
-    0: { cellWidth: 30 },  // Employee ID
-    1: { cellWidth: 45 },  // Name
-    2: { cellWidth: 15 },  // Age
-    3: { cellWidth: 30 },  // Date of Birth
-    4: { cellWidth: 45 },  // Department
-    5: { cellWidth: 38 },  // Salary
-    6: { cellWidth: 20 },  // Status
+    0: { cellWidth: 30 }, 1: { cellWidth: 45 }, 2: { cellWidth: 15 },
+    3: { cellWidth: 30 }, 4: { cellWidth: 45 }, 5: { cellWidth: 38 }, 6: { cellWidth: 20 },
   }
   await downloadPDF('Age Report', label, headers, rows, statsRows, colWidths)
 }
@@ -518,15 +601,17 @@ function formatCurrency(value) {
   return new Intl.NumberFormat('en-PH', { currency: 'PHP' }).format(value)
 }
 
+function formatSalaryPDF(value) {
+  if (value === null || value === undefined) return '—'
+  return 'PHP ' + new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
+}
+
 function formatDate(dateStr) {
   if (!dateStr) return '—'
-  const date = new Date(dateStr)
-  return date.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
+  return new Date(dateStr).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
 }
 </script>
 
 <style scoped>
-.inactive-row {
-  opacity: 0.4;
-}
+.inactive-row td { opacity: 0.4; }
 </style>

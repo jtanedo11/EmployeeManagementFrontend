@@ -1,58 +1,59 @@
 <template>
-  <v-container class="py-8">
+  <div class="page-container">
 
-    <div class="mb-6">
-      <h1 class="text-h5 font-weight-bold">Departments</h1>
+    <!-- Page Header -->
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Departments</h1>
+      </div>
+      <v-btn
+        color="primary"
+        prepend-icon="mdi-plus"
+        @click="openAddDialog"
+        size="small"
+        style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 600; font-size: 0.8rem;"
+      >
+        Add Department
+      </v-btn>
     </div>
 
-    <!-- Search & Filter -->
-    <v-row class="mb-4" align="center">
-      <v-col cols="12" sm="6">
-        <v-text-field
-          v-model="search"
-          placeholder="Search by name..."
-          prepend-inner-icon="mdi-magnify"
-          variant="outlined"
-          hide-details
-          clearable
-          density="compact"
-          @update:model-value="onSearchChange"
-        />
-      </v-col>
-      <v-col cols="12" sm="3">
-        <v-select
-          v-model="statusFilter"
-          :items="statusOptions"
-          placeholder="All Status"
-          prepend-inner-icon="mdi-filter-outline"
-          variant="outlined"
-          hide-details
-          clearable
-          density="compact"
-        />
-      </v-col>
-    </v-row>
+    <!-- Filter Bar -->
+    <div class="filter-bar">
+      <v-text-field
+        v-model="search"
+        placeholder="Search by name..."
+        prepend-inner-icon="mdi-magnify"
+        variant="outlined"
+        hide-details
+        clearable
+        density="compact"
+        class="filter-search"
+        @update:model-value="onSearchChange"
+      />
+      <v-select
+        v-model="statusFilter"
+        :items="statusOptions"
+        placeholder="All Status"
+        prepend-inner-icon="mdi-account-filter-outline"
+        variant="outlined"
+        hide-details
+        clearable
+        density="compact"
+        class="filter-select"
+      />
+    </div>
 
-    <v-row class="mb-3" align="center">
-      <v-col>
-        <p class="text-body-2 text-medium-emphasis">
+    <!-- Table Card -->
+    <div class="table-card">
+      <div class="table-meta">
+        <span class="table-count">
           {{ filteredDepartments.length }} department{{ filteredDepartments.length !== 1 ? 's' : '' }} found
-        </p>
-      </v-col>
-      <v-col class="d-flex justify-end">
-        <v-btn color="primary" prepend-icon="mdi-plus" @click="openAddDialog">
-          Add Department
-        </v-btn>
-      </v-col>
-    </v-row>
+        </span>
+      </div>
 
-    <!-- Table -->
-    <div v-if="loading" class="d-flex justify-center py-8">
-      <v-progress-circular indeterminate color="primary" />
-    </div>
+      <v-progress-linear :active="loading" indeterminate color="primary" height="2" />
 
-    <v-card v-else elevation="1">
-      <v-table>
+      <v-table class="sys-table">
         <thead>
           <tr>
             <th>ID</th>
@@ -62,68 +63,102 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-if="filteredDepartments.length === 0">
-            <td colspan="4" class="text-center text-medium-emphasis py-6">No departments found.</td>
+          <tr v-if="filteredDepartments.length === 0 && !loading">
+            <td colspan="4" class="empty-row">No departments found.</td>
           </tr>
-          <tr v-for="dept in filteredDepartments" :key="dept.id" :class="{ 'inactive-row': !dept.active }">
+          <tr
+            v-for="dept in filteredDepartments"
+            :key="dept.id"
+            :class="{ 'inactive-row': !dept.active }"
+          >
             <td>{{ dept.id }}</td>
             <td>{{ dept.name }}</td>
             <td>
-              <v-chip :color="dept.active ? 'success' : 'error'" size="small">
+              <span class="status-badge" :class="dept.active ? 'status-active' : 'status-inactive'">
                 {{ dept.active ? 'Active' : 'Inactive' }}
-              </v-chip>
+              </span>
             </td>
-            <td class="text-center">
-              <v-btn icon size="small" variant="text" @click="openEditDialog(dept)">
-                <v-icon>mdi-pencil-outline</v-icon>
+            <td class="text-center" style="white-space: nowrap;">
+              <v-btn icon size="x-small" variant="text" @click="openEditDialog(dept)" style="color: var(--text-secondary);">
+                <v-icon size="16">mdi-pencil-outline</v-icon>
                 <v-tooltip activator="parent">Edit</v-tooltip>
               </v-btn>
-              <v-btn icon size="small" variant="text" color="error" @click="confirmDelete(dept)">
-                <v-icon>mdi-trash-can-outline</v-icon>
-                <v-tooltip activator="parent">Delete</v-tooltip>
+              <v-btn
+                icon size="x-small" variant="text"
+                :style="{ color: dept.active ? '#B91C1C' : '#15803D' }"
+                @click="confirmToggle(dept)"
+              >
+                <v-icon size="16">{{ dept.active ? 'mdi-domain-off' : 'mdi-domain' }}</v-icon>
+                <v-tooltip activator="parent">{{ dept.active ? 'Deactivate' : 'Activate' }}</v-tooltip>
               </v-btn>
             </td>
           </tr>
         </tbody>
       </v-table>
-    </v-card>
+    </div>
 
     <!-- ── Add/Edit Dialog ── -->
     <v-dialog v-model="formDialog" max-width="400" persistent>
-      <v-card class="pa-6">
-        <h2 class="text-h6 font-weight-bold mb-4">{{ isEditing ? 'Update Department' : 'Add Department' }}</h2>
-        <v-divider class="mb-4" />
-        <v-form ref="departmentForm" v-model="formValid">
-          <v-text-field
-            v-model="form.name"
-            label="Department Name*"
-            variant="outlined"
-            density="comfortable"
-            hide-details="auto"
-            :rules="[v => !!v || 'Required']"
-          />
-        </v-form>
-        <div class="d-flex ga-3 justify-end mt-6">
-          <v-btn variant="text" @click="closeFormDialog">Cancel</v-btn>
-          <v-btn color="primary" :loading="saving" @click="saveDepartment">
-            {{ isEditing ? 'Update' : 'Add' }}
+      <div class="dialog-card">
+        <div class="dialog-header">
+          <h2 class="dialog-title">{{ isEditing ? 'Update Department' : 'Add Department' }}</h2>
+          <v-btn icon size="small" variant="text" @click="closeFormDialog">
+            <v-icon size="18">mdi-close</v-icon>
           </v-btn>
         </div>
-      </v-card>
+        <div class="dialog-body">
+          <v-form ref="departmentForm" v-model="formValid">
+            <v-text-field
+              v-model="form.name"
+              label="Department Name"
+              variant="outlined"
+              density="comfortable"
+              hide-details="auto"
+              :rules="departmentNameRules"
+            />
+          </v-form>
+        </div>
+        <div class="dialog-footer">
+          <v-btn variant="text" size="small" @click="closeFormDialog" style="font-size: 0.8rem;">Cancel</v-btn>
+          <v-btn color="primary" size="small" :loading="saving" @click="saveDepartment" style="font-size: 0.8rem; font-weight: 600;">
+            {{ isEditing ? 'Update' : 'Add Department' }}
+          </v-btn>
+        </div>
+      </div>
     </v-dialog>
 
-    <!-- ── Delete Confirm Dialog ── -->
-    <v-dialog v-model="deleteDialog" max-width="400">
-      <v-card v-if="selectedDepartment" class="pa-6">
-        <h2 class="text-h6 font-weight-bold mb-2">Delete Department</h2>
-        <p class="text-medium-emphasis mb-6">
-          Are you sure you want to delete <strong>{{ selectedDepartment.name }}</strong>? This cannot be undone.
-        </p>
-        <div class="d-flex ga-3 justify-end">
-          <v-btn variant="text" @click="deleteDialog = false">Cancel</v-btn>
-          <v-btn color="error" :loading="deleting" @click="deleteDepartment">Delete</v-btn>
+    <!-- ── Toggle Status Confirm Dialog ── -->
+    <v-dialog v-model="toggleDialog" max-width="400">
+      <div class="dialog-card" v-if="selectedDepartment">
+        <div class="dialog-header">
+          <h2 class="dialog-title">Confirm Action</h2>
+          <v-btn icon size="small" variant="text" @click="toggleDialog = false">
+            <v-icon size="18">mdi-close</v-icon>
+          </v-btn>
         </div>
-      </v-card>
+        <div class="dialog-body">
+          <p class="dialog-text">
+            Are you sure you want to
+            <strong>{{ selectedDepartment.active ? 'deactivate' : 'activate' }}</strong>
+            <strong>{{ selectedDepartment.name }}</strong>?
+            {{ selectedDepartment.active
+              ? 'This will prevent it from being assigned to employees.'
+              : 'This will allow it to be assigned to employees again.' }}
+          </p>
+        </div>
+        <div class="dialog-footer">
+          <v-btn variant="text" size="small" @click="toggleDialog = false" style="font-size: 0.8rem;">Cancel</v-btn>
+          <v-btn
+            :color="selectedDepartment.active ? 'error' : 'success'"
+            size="small"
+            :loading="toggling"
+            @click="toggleStatus"
+            style="font-size: 0.8rem; font-weight: 600;"
+          >
+            {{ selectedDepartment.active ? 'Deactivate' : 'Activate' }}
+          </v-btn>
+        </div>
+      </div>
     </v-dialog>
 
     <!-- Snackbar -->
@@ -132,7 +167,7 @@
       {{ snackbar.message }}
     </v-snackbar>
 
-  </v-container>
+  </div>
 </template>
 
 <script setup>
@@ -143,16 +178,16 @@ import { api } from '@/services/api'
 const departments    = ref([])
 const loading        = ref(false)
 const saving         = ref(false)
-const deleting       = ref(false)
+const toggling       = ref(false)
 const search         = ref('')
 const statusFilter   = ref(null)
 const statusOptions  = ['Active', 'Inactive']
 
 let searchTimeout = null
 
-const formDialog     = ref(false)
-const deleteDialog   = ref(false)
-const isEditing      = ref(false)
+const formDialog         = ref(false)
+const toggleDialog       = ref(false)
+const isEditing          = ref(false)
 const selectedDepartment = ref(null)
 
 const departmentForm = ref(null)
@@ -161,6 +196,13 @@ const formValid      = ref(false)
 const form = reactive({ name: '' })
 
 const snackbar = reactive({ show: false, message: '', color: 'success' })
+
+// ── Validation ──
+const departmentNameRules = [
+  v => !!v || 'Required',
+  v => v.trim().length >= 2 || 'Department name must be at least 2 characters',
+  v => v.trim().length <= 100 || 'Department name cannot exceed 100 characters',
+]
 
 // ── Computed filter ──
 const filteredDepartments = computed(() => {
@@ -200,10 +242,10 @@ function openAddDialog() {
 }
 
 function openEditDialog(dept) {
-  isEditing.value = true
+  isEditing.value          = true
   selectedDepartment.value = dept
-  form.name = dept.name
-  formDialog.value = true
+  form.name                = dept.name
+  formDialog.value         = true
 }
 
 function closeFormDialog() {
@@ -211,9 +253,9 @@ function closeFormDialog() {
   departmentForm.value?.reset()
 }
 
-function confirmDelete(dept) {
+function confirmToggle(dept) {
   selectedDepartment.value = dept
-  deleteDialog.value = true
+  toggleDialog.value = true
 }
 
 // ── Save ──
@@ -239,17 +281,22 @@ async function saveDepartment() {
   }
 }
 
-async function deleteDepartment() {
-  deleting.value = true
+async function toggleStatus() {
+  toggling.value = true
   try {
-    await api.delete(`/departments/${selectedDepartment.value.id}`, true)
-    showSnackbar('Department deleted successfully.')
-    deleteDialog.value = false
+    if (selectedDepartment.value.active) {
+      await api.delete(`/departments/${selectedDepartment.value.id}`, true)
+      showSnackbar('Department deactivated successfully.')
+    } else {
+      await api.patch(`/departments/${selectedDepartment.value.id}/activate`, null, true)
+      showSnackbar('Department activated successfully.')
+    }
+    toggleDialog.value = false
     fetchDepartments()
   } catch (err) {
-    showSnackbar(err.message || 'Failed to delete department.', 'error')
+    showSnackbar(err.message || 'Failed to update department status.', 'error')
   } finally {
-    deleting.value = false
+    toggling.value = false
   }
 }
 
@@ -261,8 +308,6 @@ function showSnackbar(message, color = 'success') {
 }
 </script>
 
-<style>
-.inactive-row {
-  opacity: 0.4;
-}
+<style scoped>
+.inactive-row td { opacity: 0.4; }
 </style>

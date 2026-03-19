@@ -108,6 +108,7 @@
             <th>Name</th>
             <th>Age</th>
             <th class="d-none d-sm-table-cell">Department</th>
+            <th>Salary</th>
             <th>Status</th>
             <th class="text-center">Actions</th>
           </tr>
@@ -124,12 +125,10 @@
             <td>{{ emp.employeeId }}</td>
             <td>
               <div style="font-weight: 500;">{{ emp.firstName }} {{ emp.lastName }}</div>
-              <div class="d-sm-none" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
-                {{ emp.departmentName }}
-              </div>
             </td>
             <td class="d-none d-sm-table-cell">{{ emp.age }}</td>
             <td class="d-none d-sm-table-cell">{{ emp.departmentName }}</td>
+            <td class="d-none d-sm-table-cell">{{ formatCurrency(emp.salary) }}</td>
             <td>
               <span class="status-badge" :class="emp.active ? 'status-active' : 'status-inactive'">
                 {{ emp.active ? 'Active' : 'Inactive' }}
@@ -408,8 +407,6 @@ const form = reactive({
 
 const snackbar = reactive({ show: false, message: '', color: 'success' })
 
-
-
 // ── Validation ──
 const nameRules = [
   v => !!v || 'Required',
@@ -450,9 +447,11 @@ const maxDate = computed(() => {
 })
 
 function onDateSelected(val) {
-  // v-date-picker returns a Date object, convert to YYYY-MM-DD for the backend
   const d = new Date(val)
-  form.dateOfBirth = d.toISOString().slice(0, 10)
+  const year  = d.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day   = String(d.getDate()).padStart(2, '0')
+  form.dateOfBirth = `${year}-${month}-${day}`
   dateMenu.value = false
 }
 

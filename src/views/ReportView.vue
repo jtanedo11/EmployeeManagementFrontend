@@ -620,7 +620,7 @@ async function exportDeptCSV() {
   const label        = selectedDepartment.value ? selectedDepartmentName.value : 'All Departments'
   const allEmployees = await fetchAllDeptEmployeesForExport()
   const statsRows = [
-    ['Average Salary',  formatCurrency(avgSalary.value)],
+    ['Average Salary',  formatSalaryPDF(avgSalary.value)],
     ['Average Age',     avgAge.value ? avgAge.value.toFixed(1) + ' yrs' : '—'],
     ['Department',      label],
     ['Total Employees', deptTotalElements.value],
@@ -628,7 +628,7 @@ async function exportDeptCSV() {
   const headers = ['Employee ID', 'First Name', 'Last Name', 'Age', 'Department', 'Salary', 'Status']
   const rows    = allEmployees.map(emp => [
     emp.employeeId, emp.firstName, emp.lastName, emp.age,
-    emp.departmentName, formatCurrency(emp.salary), emp.active ? 'Active' : 'Inactive',
+    emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
   ])
   downloadCSV(`Department_Report_${label}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, statsRows)
 }
@@ -642,7 +642,7 @@ async function exportDeptPDF() {
     emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
   ])
   const statsRows = [
-    ['Average Salary',  formatCurrency(avgSalary.value)],
+    ['Average Salary',  formatSalaryPDF(avgSalary.value)],
     ['Average Age',     avgAge.value ? avgAge.value.toFixed(1) + ' yrs' : '—'],
     ['Department',      label],
     ['Total Employees', String(deptTotalElements.value)],
@@ -659,7 +659,7 @@ async function exportAgeCSV() {
   const label        = ageSortOrder.value === 'asc' ? 'Youngest First' : 'Oldest First'
   const allEmployees = await fetchAllAgeEmployeesForExport()
   const statsRows = [
-    ['Average Salary', formatCurrency(overallAvgSalary.value)],
+    ['Average Salary', formatSalaryPDF(overallAvgSalary.value)],
     ['Average Age',    overallAvgAge.value ? overallAvgAge.value.toFixed(1) + ' yrs' : '—'],
     ['Sort Order',     label],
     ['Total Employees', ageTotalElements.value],
@@ -667,7 +667,7 @@ async function exportAgeCSV() {
   const headers = ['Employee ID', 'First Name', 'Last Name', 'Age', 'Date of Birth', 'Department', 'Salary', 'Status']
   const rows    = allEmployees.map(emp => [
     emp.employeeId, emp.firstName, emp.lastName, emp.age,
-    formatDate(emp.dateOfBirth), emp.departmentName, formatCurrency(emp.salary), emp.active ? 'Active' : 'Inactive',
+    formatDate(emp.dateOfBirth), emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
   ])
   downloadCSV(`Age_Report_${label.replace(/ /g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, statsRows)
 }
@@ -681,7 +681,7 @@ async function exportAgePDF() {
     formatDate(emp.dateOfBirth), emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
   ])
   const statsRows = [
-    ['Average Salary',  formatCurrency(overallAvgSalary.value)],
+    ['Average Salary',  formatSalaryPDF(overallAvgSalary.value)],
     ['Average Age',     overallAvgAge.value ? overallAvgAge.value.toFixed(1) + ' yrs' : '—'],
     ['Sort Order',      label],
     ['Total Employees', String(ageTotalElements.value)],
@@ -696,7 +696,7 @@ async function exportAgePDF() {
 // ── Helpers ──
 function formatCurrency(value) {
   if (value === null || value === undefined) return '—'
-  return new Intl.NumberFormat('en-PH', { currency: 'PHP' }).format(value)
+  return new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(value)
 }
 
 function formatSalaryPDF(value) {

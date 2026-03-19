@@ -44,6 +44,30 @@
         class="filter-select"
         @update:model-value="onFilterChange"
       />
+      <v-text-field
+        v-model.number="minAge"
+        placeholder="Min Age"
+        prepend-inner-icon="mdi-account-arrow-down-outline"
+        variant="outlined"
+        hide-details
+        clearable
+        density="compact"
+        type="number"
+        style="max-width: 160px;"
+        @update:model-value="onFilterChange"
+      />
+      <v-text-field
+        v-model.number="maxAge"
+        placeholder="Max Age"
+        prepend-inner-icon="mdi-account-arrow-up-outline"
+        variant="outlined"
+        hide-details
+        clearable
+        density="compact"
+        type="number"
+        style="max-width: 160px;"
+        @update:model-value="onFilterChange"
+      />
       <v-select
         v-model="statusFilter"
         :items="statusOptions"
@@ -56,6 +80,17 @@
         class="filter-select"
         @update:model-value="onFilterChange"
       />
+      <v-btn
+        variant="outlined"
+        density="compact"
+        prepend-icon="mdi-filter-off-outline"
+        :disabled="!hasFilters"
+        :color="hasFilters ? 'error' : undefined"
+        style="font-size: 0.8rem; white-space: nowrap; flex-shrink: 0; height: 40px; padding: 0 12px;"
+        @click="clearFilters"
+      >
+        Clear Filters
+      </v-btn>
     </div>
 
     <!-- Table Card -->
@@ -71,6 +106,7 @@
           <tr>
             <th>Employee ID</th>
             <th>Name</th>
+            <th>Age</th>
             <th class="d-none d-sm-table-cell">Department</th>
             <th>Status</th>
             <th class="text-center">Actions</th>
@@ -92,6 +128,7 @@
                 {{ emp.departmentName }}
               </div>
             </td>
+            <td class="d-none d-sm-table-cell">{{ emp.age }}</td>
             <td class="d-none d-sm-table-cell">{{ emp.departmentName }}</td>
             <td>
               <span class="status-badge" :class="emp.active ? 'status-active' : 'status-inactive'">
@@ -218,17 +255,33 @@
                 />
               </v-col>
               <v-col cols="12">
-                <v-text-field
-                  v-model="form.dateOfBirth"
-                  label="Date of Birth"
-                  type="date"
-                  variant="outlined"
-                  density="comfortable"
-                  hide-details="auto"
-                  class="mb-3"
-                  :rules="[v => !!v || 'Required']"
-                />
-              </v-col>
+  <v-menu
+    v-model="dateMenu"
+    :close-on-content-click="false"
+    transition="scale-transition"
+  >
+    <template #activator="{ props }">
+      <v-text-field
+        v-bind="props"
+        :model-value="form.dateOfBirth"
+        label="Date of Birth"
+        variant="outlined"
+        density="comfortable"
+        hide-details="auto"
+        class="mb-3"
+        prepend-inner-icon="mdi-calendar"
+        readonly
+        :rules="[v => !!v || 'Required']"
+      />
+    </template>
+    <v-date-picker
+      v-model="datePickerValue"
+      color="primary"
+      :max="maxDate"
+      @update:model-value="onDateSelected"
+    />
+  </v-menu>
+</v-col>
               <v-col cols="12">
                 <v-select
                   v-model="form.departmentId"
@@ -314,7 +367,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed} from 'vue'
 import { api } from '@/services/api'
 
 // ── State ──
@@ -329,7 +382,11 @@ const statusOptions    = ['Active', 'Inactive']
 const page             = ref(1)
 const totalPages       = ref(0)
 const totalElements    = ref(0)
-const pageSize         = ref(10)
+const pageSize         = ref(5)
+const dateMenu         = ref(false)
+const datePickerValue  = ref(null)
+const minAge           = ref(null)
+const maxAge           = ref(null)
 
 let searchTimeout = null
 
@@ -351,6 +408,8 @@ const form = reactive({
 
 const snackbar = reactive({ show: false, message: '', color: 'success' })
 
+
+
 // ── Validation ──
 const nameRules = [
   v => !!v || 'Required',
@@ -365,6 +424,38 @@ function restrictNameInput(event) {
   }
 }
 
+// Clear filters
+const hasFilters = computed(() =>
+  search.value.length > 0 ||
+  departmentFilter.value !== null ||
+  minAge.value !== null ||
+  maxAge.value !== null ||
+  statusFilter.value !== null
+)
+
+function clearFilters() {
+  search.value           = ''
+  departmentFilter.value = null
+  minAge.value           = null
+  maxAge.value           = null
+  statusFilter.value     = null
+  page.value             = 1
+  fetchEmployees()
+}
+// Date picker
+const maxDate = computed(() => {
+  const d = new Date()
+  d.setFullYear(d.getFullYear() - 18)
+  return d
+})
+
+function onDateSelected(val) {
+  // v-date-picker returns a Date object, convert to YYYY-MM-DD for the backend
+  const d = new Date(val)
+  form.dateOfBirth = d.toISOString().slice(0, 10)
+  dateMenu.value = false
+}
+
 // ── Lifecycle ──
 onMounted(() => {
   fetchEmployees()
@@ -376,10 +467,12 @@ async function fetchEmployees() {
   loading.value = true
   try {
     const params = new URLSearchParams()
-    if (search.value) params.append('name', search.value)
-    if (departmentFilter.value) params.append('departmentId', departmentFilter.value)
-    if (statusFilter.value === 'Active') params.append('active', true)
+    if (search.value)                      params.append('name', search.value)
+    if (departmentFilter.value)            params.append('departmentId', departmentFilter.value)
+    if (statusFilter.value === 'Active')   params.append('active', true)
     if (statusFilter.value === 'Inactive') params.append('active', false)
+    if (minAge.value)                      params.append('minAge', minAge.value)
+    if (maxAge.value)                      params.append('maxAge', maxAge.value)
     params.append('page', page.value - 1)
     params.append('size', pageSize.value)
 
@@ -434,6 +527,7 @@ function openEditDialog(emp) {
   form.firstName         = emp.firstName
   form.lastName          = emp.lastName
   form.dateOfBirth       = emp.dateOfBirth
+  datePickerValue.value  = emp.dateOfBirth ? new Date(emp.dateOfBirth) : null
   form.departmentId      = departments.value.find(d => d.name === emp.departmentName)?.id || null
   form.salary            = emp.salary
   formDialog.value       = true
@@ -498,6 +592,7 @@ function resetForm() {
   form.dateOfBirth  = ''
   form.departmentId = null
   form.salary       = ''
+  datePickerValue.value = null
   employeeForm.value?.reset()
 }
 

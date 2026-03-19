@@ -33,7 +33,7 @@
             density="compact"
             hide-details
             clearable
-            class="filter-select"
+            style="max-width: 300px;"
             @update:model-value="onDepartmentChange"
           />
           <v-select
@@ -45,18 +45,28 @@
             density="compact"
             hide-details
             clearable
-            class="filter-select"
-            style="max-width: 200px;"
+            style="max-width: 180px;"
             @update:model-value="onDeptStatusChange"
           />
-          <div style="display: flex; gap: 8px; flex-shrink: 0; margin-left: auto;">
-            <v-btn variant="outlined" prepend-icon="mdi-file-delimited-outline" size="small" @click="exportDeptCSV" style="font-size: 0.8rem; font-weight: 600;">
-              Export CSV
-            </v-btn>
-            <v-btn variant="outlined" prepend-icon="mdi-file-pdf-box" color="error" size="small" @click="exportDeptPDF" style="font-size: 0.8rem; font-weight: 600;">
-              Export PDF
-            </v-btn>
-          </div>
+          <v-btn
+            variant="outlined"
+            density="compact"
+            prepend-icon="mdi-file-delimited-outline"
+            style="font-size: 0.8rem; font-weight: 600; height: 40px; flex-shrink: 0; margin-left: auto;"
+            @click="exportDeptCSV"
+          >
+            Export CSV
+          </v-btn>
+          <v-btn
+            variant="outlined"
+            density="compact"
+            color="error"
+            prepend-icon="mdi-file-pdf-box"
+            style="font-size: 0.8rem; font-weight: 600; height: 40px; flex-shrink: 0;"
+            @click="exportDeptPDF"
+          >
+            Export PDF
+          </v-btn>
         </div>
 
         <!-- Stats Cards -->
@@ -173,27 +183,61 @@
               Oldest First
             </v-btn>
           </v-btn-toggle>
-          <div style="display: flex; gap: 8px; flex-shrink: 0; margin-left: auto; align-items: center;">
-            <div style="width: 200px;">
-              <v-select
-                v-model="ageStatusFilter"
-                :items="statusOptions"
-                placeholder="All Status"
-                prepend-inner-icon="mdi-account-filter-outline"
-                variant="outlined"
-                density="compact"
-                hide-details
-                clearable
-                @update:model-value="onAgeStatusChange"
-              />
-            </div>
-            <v-btn variant="outlined" prepend-icon="mdi-file-delimited-outline" size="small" @click="exportAgeCSV" style="font-size: 0.8rem; font-weight: 600;">
-              Export CSV
-            </v-btn>
-            <v-btn variant="outlined" prepend-icon="mdi-file-pdf-box" color="error" size="small" @click="exportAgePDF" style="font-size: 0.8rem; font-weight: 600;">
-              Export PDF
-            </v-btn>
-          </div>
+          <v-text-field
+            v-model.number="ageMinAge"
+            placeholder="Min Age"
+            prepend-inner-icon="mdi-account-arrow-down-outline"
+            variant="outlined"
+            hide-details
+            clearable
+            density="compact"
+            type="number"
+            style="max-width: 160px;"
+            @update:model-value="onAgeMinMaxChange"
+          />
+          <v-text-field
+            v-model.number="ageMaxAge"
+            placeholder="Max Age"
+            prepend-inner-icon="mdi-account-arrow-up-outline"
+            variant="outlined"
+            hide-details
+            clearable
+            density="compact"
+            type="number"
+            style="max-width: 160px;"
+            @update:model-value="onAgeMinMaxChange"
+          />
+          <v-select
+            v-model="ageStatusFilter"
+            :items="statusOptions"
+            placeholder="All Status"
+            prepend-inner-icon="mdi-account-filter-outline"
+            variant="outlined"
+            density="compact"
+            hide-details
+            clearable
+            style="max-width: 180px;"
+            @update:model-value="onAgeStatusChange"
+          />
+          <v-btn
+            variant="outlined"
+            density="compact"
+            prepend-icon="mdi-file-delimited-outline"
+            style="font-size: 0.8rem; font-weight: 600; height: 40px; flex-shrink: 0; margin-left: auto;"
+            @click="exportAgeCSV"
+          >
+            Export CSV
+          </v-btn>
+          <v-btn
+            variant="outlined"
+            density="compact"
+            color="error"
+            prepend-icon="mdi-file-pdf-box"
+            style="font-size: 0.8rem; font-weight: 600; height: 40px; flex-shrink: 0;"
+            @click="exportAgePDF"
+          >
+            Export PDF
+          </v-btn>
         </div>
 
         <!-- Stats Cards -->
@@ -329,6 +373,8 @@ const overallAvgSalary    = ref(null)
 const overallAvgAge       = ref(null)
 const loadingAgeEmployees = ref(false)
 const loadingOverallStats = ref(false)
+const ageMinAge           = ref(null)
+const ageMaxAge           = ref(null)
 
 // ── Lifecycle ──
 onMounted(() => {
@@ -379,7 +425,7 @@ async function fetchDeptEmployees() {
 
     if (selectedDepartment.value) {
       const data = await api.get(
-        `/employees/report/department/${selectedDepartment.value}/paged?page=${deptPage.value - 1}&size=10${activeParam}`,
+        `/employees/report/department/${selectedDepartment.value}/paged?page=${deptPage.value - 1}&size=5${activeParam}`,
         true
       )
       deptEmployees.value     = data.content
@@ -387,7 +433,7 @@ async function fetchDeptEmployees() {
       deptTotalElements.value = data.totalElements
     } else {
       const data = await api.get(
-        `/employees/search-filter?page=${deptPage.value - 1}&size=10${activeParam}`,
+        `/employees/search-filter?page=${deptPage.value - 1}&size=5${activeParam}`,
         true
       )
       deptEmployees.value     = data.content
@@ -404,15 +450,17 @@ async function fetchDeptEmployees() {
 async function fetchAgeEmployees() {
   loadingAgeEmployees.value = true
   try {
-    const activeParam = ageStatusFilter.value === 'Active'   ? '&active=true'
-                      : ageStatusFilter.value === 'Inactive' ? '&active=false' : ''
-    const data = await api.get(
-      `/employees/report/age/paged?page=${agePage.value - 1}&size=10${activeParam}`,
-      true
-    )
-    ageEmployees.value     = ageSortOrder.value === 'asc'
-      ? [...data.content].reverse()
-      : data.content
+    const params = new URLSearchParams()
+    params.append('page', agePage.value - 1)
+    params.append('size', 5)
+    params.append('sort', ageSortOrder.value)
+    if (ageStatusFilter.value === 'Active')   params.append('active', true)
+    if (ageStatusFilter.value === 'Inactive') params.append('active', false)
+    if (ageMinAge.value)                      params.append('minAge', ageMinAge.value)
+    if (ageMaxAge.value)                      params.append('maxAge', ageMaxAge.value)
+
+    const data = await api.get(`/employees/report/age/paged?${params.toString()}`, true)
+    ageEmployees.value     = data.content
     ageTotalPages.value    = data.totalPages
     ageTotalElements.value = data.totalElements
   } catch (err) {
@@ -425,9 +473,13 @@ async function fetchAgeEmployees() {
 async function fetchOverallStats() {
   loadingOverallStats.value = true
   try {
+    const params = new URLSearchParams()
+    if (ageMinAge.value) params.append('minAge', ageMinAge.value)
+    if (ageMaxAge.value) params.append('maxAge', ageMaxAge.value)
+    const query = params.toString() ? `?${params.toString()}` : ''
     const [salary, age] = await Promise.all([
-      api.get('/employees/stats/average-salary', true),
-      api.get('/employees/stats/average-age', true),
+      api.get(`/employees/stats/average-salary${query}`, true),
+      api.get(`/employees/stats/average-age${query}`, true),
     ])
     overallAvgSalary.value = salary
     overallAvgAge.value    = age
@@ -436,7 +488,7 @@ async function fetchOverallStats() {
   } finally {
     loadingOverallStats.value = false
   }
-}
+} 
 
 // ── Filter handlers ──
 function onDepartmentChange() {
@@ -458,6 +510,48 @@ function onAgeSortChange() {
 function onAgeStatusChange() {
   agePage.value = 1
   fetchAgeEmployees()
+}
+
+function onAgeMinMaxChange() {
+  agePage.value = 1
+  fetchAgeEmployees()
+  fetchOverallStats()
+}
+// ── Export Helpers (fetch full list) ──
+async function fetchAllDeptEmployeesForExport() {
+  const params = new URLSearchParams()
+  params.append('page', 0)
+  params.append('size', 10000)
+  if (deptStatusFilter.value === 'Active')   params.append('active', true)
+  if (deptStatusFilter.value === 'Inactive') params.append('active', false)
+
+  if (selectedDepartment.value) {
+    const data = await api.get(
+      `/employees/report/department/${selectedDepartment.value}/paged?${params.toString()}`,
+      true
+    )
+    return data.content
+  } else {
+    const data = await api.get(
+      `/employees/search-filter?${params.toString()}`,
+      true
+    )
+    return data.content
+  }
+}
+
+async function fetchAllAgeEmployeesForExport() {
+  const params = new URLSearchParams()
+  params.append('page', 0)
+  params.append('size', 10000)
+  params.append('sort', ageSortOrder.value)
+  if (ageStatusFilter.value === 'Active')   params.append('active', true)
+  if (ageStatusFilter.value === 'Inactive') params.append('active', false)
+  if (ageMinAge.value)                      params.append('minAge', ageMinAge.value)
+  if (ageMaxAge.value)                      params.append('maxAge', ageMaxAge.value)
+
+  const data = await api.get(`/employees/report/age/paged?${params.toString()}`, true)
+  return data.content
 }
 
 // ── CSV Export ──
@@ -522,8 +616,9 @@ async function downloadPDF(title, subtitle, headers, rows, statsRows, colWidths)
 }
 
 // ── Department Exports ──
-function exportDeptCSV() {
-  const label     = selectedDepartment.value ? selectedDepartmentName.value : 'All Departments'
+async function exportDeptCSV() {
+  const label        = selectedDepartment.value ? selectedDepartmentName.value : 'All Departments'
+  const allEmployees = await fetchAllDeptEmployeesForExport()
   const statsRows = [
     ['Average Salary',  formatCurrency(avgSalary.value)],
     ['Average Age',     avgAge.value ? avgAge.value.toFixed(1) + ' yrs' : '—'],
@@ -531,7 +626,7 @@ function exportDeptCSV() {
     ['Total Employees', deptTotalElements.value],
   ]
   const headers = ['Employee ID', 'First Name', 'Last Name', 'Age', 'Department', 'Salary', 'Status']
-  const rows    = deptEmployees.value.map(emp => [
+  const rows    = allEmployees.map(emp => [
     emp.employeeId, emp.firstName, emp.lastName, emp.age,
     emp.departmentName, formatCurrency(emp.salary), emp.active ? 'Active' : 'Inactive',
   ])
@@ -539,9 +634,10 @@ function exportDeptCSV() {
 }
 
 async function exportDeptPDF() {
-  const label     = selectedDepartment.value ? selectedDepartmentName.value : 'All Departments'
-  const headers   = ['Employee ID', 'Name', 'Age', 'Department', 'Salary', 'Status']
-  const rows      = deptEmployees.value.map(emp => [
+  const label        = selectedDepartment.value ? selectedDepartmentName.value : 'All Departments'
+  const allEmployees = await fetchAllDeptEmployeesForExport()
+  const headers      = ['Employee ID', 'Name', 'Age', 'Department', 'Salary', 'Status']
+  const rows         = allEmployees.map(emp => [
     emp.employeeId, `${emp.firstName} ${emp.lastName}`, emp.age,
     emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
   ])
@@ -559,16 +655,17 @@ async function exportDeptPDF() {
 }
 
 // ── Age Exports ──
-function exportAgeCSV() {
-  const label     = ageSortOrder.value === 'asc' ? 'Youngest First' : 'Oldest First'
+async function exportAgeCSV() {
+  const label        = ageSortOrder.value === 'asc' ? 'Youngest First' : 'Oldest First'
+  const allEmployees = await fetchAllAgeEmployeesForExport()
   const statsRows = [
-    ['Overall Average Salary', formatCurrency(overallAvgSalary.value)],
-    ['Overall Average Age',    overallAvgAge.value ? overallAvgAge.value.toFixed(1) + ' yrs' : '—'],
-    ['Sort Order',             label],
-    ['Total Employees',        ageTotalElements.value],
+    ['Average Salary', formatCurrency(overallAvgSalary.value)],
+    ['Average Age',    overallAvgAge.value ? overallAvgAge.value.toFixed(1) + ' yrs' : '—'],
+    ['Sort Order',     label],
+    ['Total Employees', ageTotalElements.value],
   ]
   const headers = ['Employee ID', 'First Name', 'Last Name', 'Age', 'Date of Birth', 'Department', 'Salary', 'Status']
-  const rows    = ageEmployees.value.map(emp => [
+  const rows    = allEmployees.map(emp => [
     emp.employeeId, emp.firstName, emp.lastName, emp.age,
     formatDate(emp.dateOfBirth), emp.departmentName, formatCurrency(emp.salary), emp.active ? 'Active' : 'Inactive',
   ])
@@ -576,17 +673,18 @@ function exportAgeCSV() {
 }
 
 async function exportAgePDF() {
-  const label     = ageSortOrder.value === 'asc' ? 'Youngest First' : 'Oldest First'
-  const headers   = ['Employee ID', 'Name', 'Age', 'Date of Birth', 'Department', 'Salary', 'Status']
-  const rows      = ageEmployees.value.map(emp => [
+  const label        = ageSortOrder.value === 'asc' ? 'Youngest First' : 'Oldest First'
+  const allEmployees = await fetchAllAgeEmployeesForExport()
+  const headers      = ['Employee ID', 'Name', 'Age', 'Date of Birth', 'Department', 'Salary', 'Status']
+  const rows         = allEmployees.map(emp => [
     emp.employeeId, `${emp.firstName} ${emp.lastName}`, emp.age,
     formatDate(emp.dateOfBirth), emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
   ])
   const statsRows = [
-    ['Overall Average Salary', formatCurrency(overallAvgSalary.value)],
-    ['Overall Average Age',    overallAvgAge.value ? overallAvgAge.value.toFixed(1) + ' yrs' : '—'],
-    ['Sort Order',             label],
-    ['Total Employees',        String(ageTotalElements.value)],
+    ['Average Salary',  formatCurrency(overallAvgSalary.value)],
+    ['Average Age',     overallAvgAge.value ? overallAvgAge.value.toFixed(1) + ' yrs' : '—'],
+    ['Sort Order',      label],
+    ['Total Employees', String(ageTotalElements.value)],
   ]
   const colWidths = {
     0: { cellWidth: 30 }, 1: { cellWidth: 45 }, 2: { cellWidth: 15 },

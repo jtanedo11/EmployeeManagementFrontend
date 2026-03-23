@@ -11,7 +11,7 @@
         prepend-icon="mdi-plus"
         @click="openAddDialog"
         size="small"
-        style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 600; font-size: 0.8rem;"
+        style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 600; font-size: 0.8rem; color: white;"
       >
         Add Employee
       </v-btn>
@@ -29,6 +29,7 @@
         density="compact"
         class="filter-search"
         @update:model-value="onSearchChange"
+        @click:clear="onSearchClear"
       />
       <v-select
         v-model="departmentFilter"
@@ -55,6 +56,7 @@
         type="number"
         style="max-width: 160px;"
         @update:model-value="onFilterChange"
+        @input="limitInput($event, 'minAge')"
       />
       <v-text-field
         v-model.number="maxAge"
@@ -67,6 +69,7 @@
         type="number"
         style="max-width: 160px;"
         @update:model-value="onFilterChange"
+        @input="limitInput($event, 'maxAge')"
       />
       <v-select
         v-model="statusFilter"
@@ -81,7 +84,7 @@
         @update:model-value="onFilterChange"
       />
       <v-btn
-        variant="outlined"
+        variant="tonal"
         density="compact"
         prepend-icon="mdi-filter-off-outline"
         :disabled="!hasFilters"
@@ -237,6 +240,7 @@
                   density="comfortable"
                   hide-details="auto"
                   class="mb-3"
+                  clearable
                   @keypress="restrictNameInput"
                   :rules="nameRules"
                 />
@@ -249,38 +253,39 @@
                   density="comfortable"
                   hide-details="auto"
                   class="mb-3"
+                  clearable
                   @keypress="restrictNameInput"
                   :rules="nameRules"
                 />
               </v-col>
               <v-col cols="12">
-  <v-menu
-    v-model="dateMenu"
-    :close-on-content-click="false"
-    transition="scale-transition"
-  >
-    <template #activator="{ props }">
-      <v-text-field
-        v-bind="props"
-        :model-value="form.dateOfBirth"
-        label="Date of Birth"
-        variant="outlined"
-        density="comfortable"
-        hide-details="auto"
-        class="mb-3"
-        prepend-inner-icon="mdi-calendar"
-        readonly
-        :rules="[v => !!v || 'Required']"
-      />
-    </template>
-    <v-date-picker
-      v-model="datePickerValue"
-      color="primary"
-      :max="maxDate"
-      @update:model-value="onDateSelected"
-    />
-  </v-menu>
-</v-col>
+                <v-menu
+                  v-model="dateMenu"
+                  :close-on-content-click="false"
+                  transition="scale-transition"
+                >
+                  <template #activator="{ props }">
+                    <v-text-field
+                      v-bind="props"
+                      :model-value="form.dateOfBirth"
+                      label="Date of Birth"
+                      variant="outlined"
+                      density="comfortable"
+                      hide-details="auto"
+                      class="mb-3"
+                      prepend-inner-icon="mdi-calendar"
+                      readonly
+                      :rules="[v => !!v || 'Required']"
+                    />
+                  </template>
+                  <v-date-picker
+                    v-model="datePickerValue"
+                    color="primary"
+                    :max="maxDate"
+                    @update:model-value="onDateSelected"
+                  />
+                </v-menu>
+              </v-col>
               <v-col cols="12">
                 <v-select
                   v-model="form.departmentId"
@@ -304,6 +309,7 @@
                   density="comfortable"
                   hide-details="auto"
                   class="mb-3"
+                  clearable
                   :rules="[
                     v => !!v || 'Required',
                     v => Number(v) > 0 || 'Salary must be greater than zero'
@@ -315,7 +321,15 @@
         </div>
         <div class="dialog-footer">
           <v-btn variant="text" size="small" @click="closeFormDialog" style="font-size: 0.8rem;">Cancel</v-btn>
-          <v-btn color="primary" size="small" :loading="saving" @click="saveEmployee" style="font-size: 0.8rem; font-weight: 600;">
+          <v-btn 
+            color="primary"
+            size="small" 
+            :loading="saving" 
+            :disabled="!formValid"
+            @click="saveEmployee" 
+            style="font-size: 0.8rem;
+            color: white;
+            font-weight: 600;">
             {{ isEditing ? 'Update' : 'Add Employee' }}
           </v-btn>
         </div>
@@ -334,7 +348,7 @@
         <div class="dialog-body">
           <p class="dialog-text">
             Are you sure you want to
-            <strong>{{ selectedEmployee.active ? 'deactivate' : 'activate' }}</strong>
+            <strong>{{ selectedEmployee.active ? 'deactivate' : 'activate' }}</strong>{{ ' ' }}
             <strong>{{ selectedEmployee.firstName }} {{ selectedEmployee.lastName }}</strong>?
             {{ selectedEmployee.active
               ? 'This will prevent them from accessing the system.'
@@ -503,9 +517,25 @@ function onSearchChange() {
   }, 400)
 }
 
+function onSearchClear() {
+  search.value = ''
+  page.value   = 1
+  fetchEmployees()
+}
+
 function onFilterChange() {
   page.value = 1
   fetchEmployees()
+}
+
+function limitInput(event, field) {
+  const input = event.target
+  if (input.value.length > 3) {
+    input.value = input.value.slice(0, 3)
+    // sync back to the v-model
+    if (field === 'minAge') minAge.value = Number(input.value)
+    if (field === 'maxAge') maxAge.value = Number(input.value)
+  }
 }
 
 // ── Dialogs ──

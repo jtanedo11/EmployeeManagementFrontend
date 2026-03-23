@@ -7,7 +7,7 @@ export const useAuthStore = defineStore('auth', () => {
   const role = ref(localStorage.getItem('role') || null)
 
   const isLoggedIn = computed(() => !!token.value)
-  const isAdmin = computed(() => role.value === 'admin')
+  const isAdmin = computed(() => role.value === 'ADMIN')
 
   function loginUser(newToken, newRole) {
     token.value = newToken

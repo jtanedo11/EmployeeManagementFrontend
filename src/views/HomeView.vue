@@ -50,38 +50,53 @@
         </div>
       </v-col>
     </v-row>
-
+    
+    
     <!-- Quick Info + Chart -->
+<v-row>
+  <v-col cols="12" md="4">
     <v-row>
-      <v-col cols="12" md="4">
-        <v-row>
-          <v-col cols="12">
-            <div class="info-card">
-              <p class="info-label">Average Salary</p>
-              <p class="info-value">{{ loading ? '—' : formatCurrency(stats.avgSalary) }}</p>
-              <p class="info-sub">Across all active employees</p>
-            </div>
-          </v-col>
-          <v-col cols="12">
-            <div class="info-card">
-              <p class="info-label">Average Age</p>
-              <p class="info-value">{{ loading ? '—' : stats.avgAge ? stats.avgAge.toFixed(1) + ' yrs' : '—' }}</p>
-              <p class="info-sub">Across all active employees</p>
-            </div>
-          </v-col>
-        </v-row>
+      <v-col cols="12">
+        <div class="info-card">
+          <p class="info-label">Average Salary</p>
+          <p class="info-value">{{ loading ? '—' : formatCurrency(stats.avgSalary) }}</p>
+          <p class="info-sub">Across all active employees</p>
+        </div>
       </v-col>
-
-      <v-col cols="12" md="8">
-        <div class="chart-card">
-          <p class="chart-title">Active Employees per Department</p>
-          <div v-if="loading" class="chart-loading">
-            <v-progress-circular indeterminate color="#2563EB" size="32" width="3" />
-          </div>
-          <canvas v-else ref="barChartRef" />
+      <v-col cols="12">
+        <div class="info-card">
+          <p class="info-label">Average Age</p>
+          <p class="info-value">{{ loading ? '—' : stats.avgAge ? stats.avgAge.toFixed(1) + ' yrs' : '—' }}</p>
+          <p class="info-sub">Across all active employees</p>
+        </div>
+      </v-col>
+      <v-col cols="12">
+        <div class="info-card">
+          <p class="info-label">Active Users</p>
+          <p class="info-value" style="color: #0891B2;">{{ loading ? '—' : stats.activeUsers }}</p>
+          <p class="info-sub">Currently active system accounts</p>
+        </div>
+      </v-col>
+      <v-col cols="12">
+        <div class="info-card">
+          <p class="info-label">Inactive Users</p>
+          <p class="info-value" style="color: #D97706;">{{ loading ? '—' : stats.inactiveUsers }}</p>
+          <p class="info-sub">Deactivated system accounts</p>
         </div>
       </v-col>
     </v-row>
+  </v-col>
+
+  <v-col cols="12" md="8">
+    <div class="chart-card">
+      <p class="chart-title">Active Employees per Department</p>
+      <div v-if="loading" class="chart-loading">
+        <v-progress-circular indeterminate color="#2563EB" size="32" width="3" />
+      </div>
+      <canvas v-else ref="barChartRef" />
+    </div>
+  </v-col>
+</v-row>
 
   </div>
 </template>
@@ -98,6 +113,7 @@ const stats = reactive({
   totalEmployees: 0, activeEmployees: 0,
   inactiveEmployees: 0, totalDepartments: 0,
   avgSalary: null, avgAge: null,
+  activeUsers: 0, inactiveUsers: 0, 
 })
 
 onMounted(async () => { await fetchDashboardData() })
@@ -105,11 +121,12 @@ onMounted(async () => { await fetchDashboardData() })
 async function fetchDashboardData() {
   loading.value = true
   try {
-    const [allEmployees, departments, avgSalary, avgAge] = await Promise.all([
+    const [allEmployees, departments, avgSalary, avgAge, allUsers] = await Promise.all([
       api.get('/employees/search-filter?page=0&size=1000', true),
       api.get('/departments', true),
       api.get('/employees/stats/average-salary', true),
       api.get('/employees/stats/average-age', true),
+      api.get('/users', true),
     ])
 
     const employees = allEmployees.content
@@ -119,6 +136,8 @@ async function fetchDashboardData() {
     stats.totalDepartments  = departments.length
     stats.avgSalary         = avgSalary
     stats.avgAge            = avgAge
+    stats.activeUsers       = allUsers.filter(u => u.active).length 
+    stats.inactiveUsers     = allUsers.filter(u => !u.active).length 
 
     const activeDepts = departments.filter(d => d.active)
     const deptCounts  = activeDepts.map(dept => ({

@@ -21,6 +21,7 @@ export const useAuthStore = defineStore('auth', () => {
     role.value = null
     localStorage.removeItem('token')
     localStorage.removeItem('role')
+    localStorage.removeItem('username')
   }
 
   return { token, role, isLoggedIn, isAdmin, loginUser, logoutUser }

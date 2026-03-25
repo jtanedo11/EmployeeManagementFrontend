@@ -83,6 +83,16 @@
         class="filter-select"
         @update:model-value="onFilterChange"
       />
+      <v-select
+        v-model="pageSize"
+        :items="pageSizeOptions"
+        label="Rows per page"
+        variant="outlined"
+        hide-details
+        density="compact"
+        style="max-width: 130px;"
+        @update:model-value="onPageSizeChange"
+      />
       <v-btn
         variant="tonal"
         density="compact"
@@ -127,7 +137,7 @@
           >
             <td>{{ emp.employeeId }}</td>
             <td>
-              <div style="font-weight: 500;">{{ emp.firstName }} {{ emp.lastName }}</div>
+              <div style="font-weight: 500;">{{ emp.fullName }}</div>
             </td>
             <td class="d-none d-sm-table-cell">{{ emp.age }}</td>
             <td class="d-none d-sm-table-cell">{{ emp.departmentName }}</td>
@@ -188,7 +198,7 @@
             </div>
             <div>
               <p class="detail-label">Full Name</p>
-              <p class="detail-value">{{ selectedEmployee.firstName }} {{ selectedEmployee.lastName }}</p>
+              <p class="detail-value">{{ selectedEmployee.fullName }}</p>
             </div>
             <div>
               <p class="detail-label">Age</p>
@@ -349,7 +359,7 @@
           <p class="dialog-text">
             Are you sure you want to
             <strong>{{ selectedEmployee.active ? 'deactivate' : 'activate' }}</strong>{{ ' ' }}
-            <strong>{{ selectedEmployee.firstName }} {{ selectedEmployee.lastName }}</strong>?
+            <strong>{{ selectedEmployee.fullName }}</strong>?
             {{ selectedEmployee.active
               ? 'This will prevent them from accessing the system.'
               : 'This will restore their access to the system.' }}
@@ -380,263 +390,269 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, computed} from 'vue'
-import { api } from '@/services/api'
+  import { ref, reactive, onMounted, computed} from 'vue'
+  import { api } from '@/services/api'
 
-// ── State ──
-const employees        = ref([])
-const departments      = ref([])
-const loading          = ref(false)
-const saving           = ref(false)
-const search           = ref('')
-const departmentFilter = ref(null)
-const statusFilter     = ref(null)
-const statusOptions    = ['Active', 'Inactive']
-const page             = ref(1)
-const totalPages       = ref(0)
-const totalElements    = ref(0)
-const pageSize         = ref(5)
-const dateMenu         = ref(false)
-const datePickerValue  = ref(null)
-const minAge           = ref(null)
-const maxAge           = ref(null)
+  // ── State ──
+  const employees        = ref([])
+  const departments      = ref([])
+  const loading          = ref(false)
+  const saving           = ref(false)
+  const search           = ref('')
+  const departmentFilter = ref(null)
+  const statusFilter     = ref(null)
+  const statusOptions    = ['Active', 'Inactive']
+  const page             = ref(1)
+  const totalPages       = ref(0)
+  const totalElements    = ref(0)
+  const pageSize         = ref(5)
+  const pageSizeOptions  = [5, 10, 25, 50]
+  const dateMenu         = ref(false)
+  const datePickerValue  = ref(null)
+  const minAge           = ref(null)
+  const maxAge           = ref(null)
 
-let searchTimeout = null
+  let searchTimeout = null
 
-const viewDialog       = ref(false)
-const formDialog       = ref(false)
-const toggleDialog     = ref(false)
-const isEditing        = ref(false)
-const selectedEmployee = ref(null)
-const employeeForm     = ref(null)
-const formValid        = ref(false)
+  const viewDialog       = ref(false)
+  const formDialog       = ref(false)
+  const toggleDialog     = ref(false)
+  const isEditing        = ref(false)
+  const selectedEmployee = ref(null)
+  const employeeForm     = ref(null)
+  const formValid        = ref(false)
 
-const form = reactive({
-  firstName: '',
-  lastName: '',
-  dateOfBirth: '',
-  departmentId: null,
-  salary: '',
-})
+  const form = reactive({
+    firstName: '',
+    lastName: '',
+    dateOfBirth: '',
+    departmentId: null,
+    salary: '',
+  })
 
-const snackbar = reactive({ show: false, message: '', color: 'success' })
+  const snackbar = reactive({ show: false, message: '', color: 'success' })
 
-// ── Validation ──
-const nameRules = [
-  v => !!v || 'Required',
-  v => /[a-zA-ZÀ-ÿ]/.test(v) || 'Must contain at least 1 letter',
-  v => /^[a-zA-ZÀ-ÿ' \-]{2,50}$/.test(v) || 'Only letters, spaces, hyphens, apostrophes (2–50 chars)',
-]
+  // ── Validation ──
+  const nameRules = [
+    v => !!v || 'Required',
+    v => /[a-zA-ZÀ-ÿ]/.test(v) || 'Must contain at least 1 letter',
+    v => /^[a-zA-ZÀ-ÿ' \-]{2,50}$/.test(v) || 'Only letters, spaces, hyphens, apostrophes (2–50 chars)',
+  ]
 
-function restrictNameInput(event) {
-  const char = String.fromCharCode(event.charCode)
-  if (!/[a-zA-ZÀ-ÿ' \-]/.test(char)) {
-    event.preventDefault()
+  function restrictNameInput(event) {
+    const char = String.fromCharCode(event.charCode)
+    if (!/[a-zA-ZÀ-ÿ' \-]/.test(char)) {
+      event.preventDefault()
+    }
   }
-}
 
-// Clear filters
-const hasFilters = computed(() =>
-  search.value.length > 0 ||
-  departmentFilter.value !== null ||
-  minAge.value !== null ||
-  maxAge.value !== null ||
-  statusFilter.value !== null
-)
+  // Clear filters
+  const hasFilters = computed(() =>
+    search.value.length > 0 ||
+    departmentFilter.value !== null ||
+    minAge.value !== null ||
+    maxAge.value !== null ||
+    statusFilter.value !== null
+  )
 
-function clearFilters() {
-  search.value           = ''
-  departmentFilter.value = null
-  minAge.value           = null
-  maxAge.value           = null
-  statusFilter.value     = null
-  page.value             = 1
-  fetchEmployees()
-}
-// Date picker
-const maxDate = computed(() => {
-  const d = new Date()
-  d.setFullYear(d.getFullYear() - 18)
-  return d
-})
-
-function onDateSelected(val) {
-  const d = new Date(val)
-  const year  = d.getFullYear()
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day   = String(d.getDate()).padStart(2, '0')
-  form.dateOfBirth = `${year}-${month}-${day}`
-  dateMenu.value = false
-}
-
-// ── Lifecycle ──
-onMounted(() => {
-  fetchEmployees()
-  fetchDepartments()
-})
-
-// ── Fetch ──
-async function fetchEmployees() {
-  loading.value = true
-  try {
-    const params = new URLSearchParams()
-    if (search.value)                      params.append('name', search.value)
-    if (departmentFilter.value)            params.append('departmentId', departmentFilter.value)
-    if (statusFilter.value === 'Active')   params.append('active', true)
-    if (statusFilter.value === 'Inactive') params.append('active', false)
-    if (minAge.value)                      params.append('minAge', minAge.value)
-    if (maxAge.value)                      params.append('maxAge', maxAge.value)
-    params.append('page', page.value - 1)
-    params.append('size', pageSize.value)
-
-    const data = await api.get(`/employees/search-filter?${params.toString()}`, true)
-    employees.value     = data.content
-    totalPages.value    = data.totalPages
-    totalElements.value = data.totalElements
-  } catch (err) {
-    showSnackbar(err.message || 'Failed to load employees.', 'error')
-  } finally {
-    loading.value = false
+  function clearFilters() {
+    search.value           = ''
+    departmentFilter.value = null
+    minAge.value           = null
+    maxAge.value           = null
+    statusFilter.value     = null
+    page.value             = 1
+    fetchEmployees()
   }
-}
+  // Date picker
+  const maxDate = computed(() => {
+    const d = new Date()
+    d.setFullYear(d.getFullYear() - 18)
+    return d
+  })
 
-async function fetchDepartments() {
-  try {
-    const data = await api.get('/departments', true)
-    departments.value = data.filter(d => d.active)
-  } catch (err) {
-    showSnackbar(err.message || 'Failed to load departments.', 'error')
+  function onDateSelected(val) {
+    const d = new Date(val)
+    const year  = d.getFullYear()
+    const month = String(d.getMonth() + 1).padStart(2, '0')
+    const day   = String(d.getDate()).padStart(2, '0')
+    form.dateOfBirth = `${year}-${month}-${day}`
+    dateMenu.value = false
   }
-}
 
-function onSearchChange() {
-  clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
+  // ── Lifecycle ──
+  onMounted(() => {
+    fetchEmployees()
+    fetchDepartments()
+  })
+
+  // ── Fetch ──
+  async function fetchEmployees() {
+    loading.value = true
+    try {
+      const params = new URLSearchParams()
+      if (search.value)                      params.append('name', search.value)
+      if (departmentFilter.value)            params.append('departmentId', departmentFilter.value)
+      if (statusFilter.value === 'Active')   params.append('active', true)
+      if (statusFilter.value === 'Inactive') params.append('active', false)
+      if (minAge.value)                      params.append('minAge', minAge.value)
+      if (maxAge.value)                      params.append('maxAge', maxAge.value)
+      params.append('page', page.value - 1)
+      params.append('size', pageSize.value)
+
+      const data = await api.get(`/employees/search-filter?${params.toString()}`, true)
+      employees.value     = data.content
+      totalPages.value    = data.totalPages
+      totalElements.value = data.totalElements
+    } catch (err) {
+      showSnackbar(err.message || 'Failed to load employees.', 'error')
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function fetchDepartments() {
+    try {
+      const data = await api.get('/departments', true)
+      departments.value = data.filter(d => d.active)
+    } catch (err) {
+      showSnackbar(err.message || 'Failed to load departments.', 'error')
+    }
+  }
+
+  function onSearchChange() {
+    clearTimeout(searchTimeout)
+    searchTimeout = setTimeout(() => {
+      page.value = 1
+      fetchEmployees()
+    }, 400)
+  }
+
+  function onSearchClear() {
+    search.value = ''
+    page.value   = 1
+    fetchEmployees()
+  }
+
+  function onFilterChange() {
     page.value = 1
     fetchEmployees()
-  }, 400)
-}
-
-function onSearchClear() {
-  search.value = ''
-  page.value   = 1
-  fetchEmployees()
-}
-
-function onFilterChange() {
-  page.value = 1
-  fetchEmployees()
-}
-
-function limitInput(event, field) {
-  const input = event.target
-  if (input.value.length > 3) {
-    input.value = input.value.slice(0, 3)
-    // sync back to the v-model
-    if (field === 'minAge') minAge.value = Number(input.value)
-    if (field === 'maxAge') maxAge.value = Number(input.value)
   }
-}
 
-// ── Dialogs ──
-function openViewDialog(emp) {
-  selectedEmployee.value = emp
-  viewDialog.value = true
-}
+  function onPageSizeChange() {
+    page.value = 1       
+    fetchEmployees()
+  }
 
-function openAddDialog() {
-  isEditing.value = false
-  resetForm()
-  formDialog.value = true
-}
-
-function openEditDialog(emp) {
-  isEditing.value        = true
-  selectedEmployee.value = emp
-  form.firstName         = emp.firstName
-  form.lastName          = emp.lastName
-  form.dateOfBirth       = emp.dateOfBirth
-  datePickerValue.value  = emp.dateOfBirth ? new Date(emp.dateOfBirth) : null
-  form.departmentId      = departments.value.find(d => d.name === emp.departmentName)?.id || null
-  form.salary            = emp.salary
-  formDialog.value       = true
-}
-
-function closeFormDialog() {
-  formDialog.value = false
-  resetForm()
-}
-
-function confirmToggle(emp) {
-  selectedEmployee.value = emp
-  toggleDialog.value = true
-}
-
-// ── Save ──
-async function saveEmployee() {
-  const { valid } = await employeeForm.value.validate()
-  if (!valid) return
-
-  saving.value = true
-  try {
-    if (isEditing.value) {
-      await api.put(`/employees/${selectedEmployee.value.id}`, form, true)
-      showSnackbar('Employee updated successfully.')
-    } else {
-      await api.post('/employees', form, true)
-      showSnackbar('Employee added successfully.')
+  function limitInput(event, field) {
+    const input = event.target
+    if (input.value.length > 3) {
+      input.value = input.value.slice(0, 3)
+      // sync back to the v-model
+      if (field === 'minAge') minAge.value = Number(input.value)
+      if (field === 'maxAge') maxAge.value = Number(input.value)
     }
+  }
+
+  // ── Dialogs ──
+  function openViewDialog(emp) {
+    selectedEmployee.value = emp
+    viewDialog.value = true
+  }
+
+  function openAddDialog() {
+    isEditing.value = false
+    resetForm()
+    formDialog.value = true
+  }
+
+  function openEditDialog(emp) {
+    isEditing.value        = true
+    selectedEmployee.value = emp
+    form.firstName         = emp.firstName
+    form.lastName          = emp.lastName
+    form.dateOfBirth       = emp.dateOfBirth
+    datePickerValue.value  = emp.dateOfBirth ? new Date(emp.dateOfBirth) : null
+    form.departmentId      = departments.value.find(d => d.name === emp.departmentName)?.id || null
+    form.salary            = emp.salary
+    formDialog.value       = true
+  }
+
+  function closeFormDialog() {
     formDialog.value = false
-    fetchEmployees()
-  } catch (err) {
-    showSnackbar(err.message || 'Failed to save employee.', 'error')
-  } finally {
-    saving.value = false
+    resetForm()
   }
-}
 
-async function toggleStatus() {
-  saving.value = true
-  try {
-    if (selectedEmployee.value.active) {
-      await api.delete(`/employees/${selectedEmployee.value.id}`, true)
-      showSnackbar('Employee deactivated successfully.')
-    } else {
-      await api.patch(`/employees/${selectedEmployee.value.id}/activate`, null, true)
-      showSnackbar('Employee activated successfully.')
+  function confirmToggle(emp) {
+    selectedEmployee.value = emp
+    toggleDialog.value = true
+  }
+
+  // ── Save ──
+  async function saveEmployee() {
+    const { valid } = await employeeForm.value.validate()
+    if (!valid) return
+
+    saving.value = true
+    try {
+      if (isEditing.value) {
+        await api.put(`/employees/${selectedEmployee.value.id}`, form, true)
+        showSnackbar('Employee updated successfully.')
+      } else {
+        await api.post('/employees', form, true)
+        showSnackbar('Employee added successfully.')
+      }
+      formDialog.value = false
+      fetchEmployees()
+    } catch (err) {
+      showSnackbar(err.message || 'Failed to save employee.', 'error')
+    } finally {
+      saving.value = false
     }
-    toggleDialog.value = false
-    fetchEmployees()
-  } catch (err) {
-    showSnackbar(err.message || 'Failed to update status.', 'error')
-  } finally {
-    saving.value = false
   }
-}
 
-// ── Helpers ──
-function resetForm() {
-  form.firstName    = ''
-  form.lastName     = ''
-  form.dateOfBirth  = ''
-  form.departmentId = null
-  form.salary       = ''
-  datePickerValue.value = null
-  employeeForm.value?.reset()
-}
+  async function toggleStatus() {
+    saving.value = true
+    try {
+      if (selectedEmployee.value.active) {
+        await api.delete(`/employees/${selectedEmployee.value.id}`, true)
+        showSnackbar('Employee deactivated successfully.')
+      } else {
+        await api.patch(`/employees/${selectedEmployee.value.id}/activate`, null, true)
+        showSnackbar('Employee activated successfully.')
+      }
+      toggleDialog.value = false
+      fetchEmployees()
+    } catch (err) {
+      showSnackbar(err.message || 'Failed to update status.', 'error')
+    } finally {
+      saving.value = false
+    }
+  }
 
-function formatCurrency(value) {
-  if (!value) return '—'
-  return new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(value)
-}
+  // ── Helpers ──
+  function resetForm() {
+    form.firstName    = ''
+    form.lastName     = ''
+    form.dateOfBirth  = ''
+    form.departmentId = null
+    form.salary       = ''
+    datePickerValue.value = null
+    employeeForm.value?.reset()
+  }
 
-function showSnackbar(message, color = 'success') {
-  snackbar.message = message
-  snackbar.color   = color
-  snackbar.show    = true
-}
+  function formatCurrency(value) {
+    if (!value) return '—'
+    return new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(value)
+  }
+
+  function showSnackbar(message, color = 'success') {
+    snackbar.message = message
+    snackbar.color   = color
+    snackbar.show    = true
+  }
 </script>
 
 <style scoped>
-.inactive-row td { opacity: 0.4; }
+  .inactive-row td { opacity: 0.4; }
 </style>

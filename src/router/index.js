@@ -27,13 +27,13 @@ router.beforeEach((to) => {
     return '/login'
   }
 
-  if (to.meta.requiresAdmin && role !== 'admin') {
+  if (to.meta.requiresAdmin && role !== 'ADMIN') {
     return '/'
   }
 
-  // Redirect logged-in users away from login/register
-  if ((to.path === '/login' || to.path === '/register') && token) {
-    return role === 'admin' ? '/admin' : '/'
+  // Redirect logged-in users away from login
+  if ((to.path === '/login') && token) {
+    return role === 'ADMIN' ? '/admin' : '/'
   }
 })
 

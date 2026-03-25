@@ -16,7 +16,7 @@
 
     <v-tabs-window v-model="activeTab">
 
-      <!-- ── Tab 1: By Department ── -->
+      <!-- Tab 1: By Department -->
       <v-tabs-window-item value="department">
 
         <!-- Filter + Export -->
@@ -128,7 +128,7 @@
               <tr v-for="emp in deptEmployees" :key="emp.employeeId" :class="{ 'inactive-row': !emp.active }">
                 <td>{{ emp.employeeId }}</td>
                 <td>
-                  <div style="font-weight: 500;">{{ emp.firstName }} {{ emp.lastName }}</div>
+                  <div style="font-weight: 500;">{{ emp.fullName }}</div>
                   <div class="d-sm-none" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
                     {{ emp.departmentName }} · {{ emp.age }} yrs
                   </div>
@@ -159,7 +159,7 @@
 
       </v-tabs-window-item>
 
-      <!-- ── Tab 2: By Age ── -->
+      <!-- Tab 2: By Age -->
       <v-tabs-window-item value="age">
 
         <!-- Sort + Export -->
@@ -296,7 +296,7 @@
               <tr v-for="emp in ageEmployees" :key="emp.employeeId" :class="{ 'inactive-row': !emp.active }">
                 <td>{{ emp.employeeId }}</td>
                 <td>
-                  <div style="font-weight: 500;">{{ emp.firstName }} {{ emp.lastName }}</div>
+                  <div style="font-weight: 500;">{{ emp.fullName }}</div>
                   <div class="d-md-none" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
                     {{ emp.departmentName }}
                   </div>
@@ -337,13 +337,13 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { api } from '@/services/api'
 
-// ── Tabs ──
+// Tabs
 const activeTab = ref('department')
 
-// ── Shared ──
+// Shared
 const statusOptions = ['Active', 'Inactive']
 
-// ── Department Tab ──
+// Department Tab
 const departments          = ref([])
 const selectedDepartment   = ref(null)
 const deptStatusFilter     = ref(null)
@@ -361,7 +361,7 @@ const selectedDepartmentName = computed(() => {
   return departments.value.find(d => d.id === selectedDepartment.value)?.name || ''
 })
 
-// ── Age Tab ──
+// Age Tab
 const ageEmployees        = ref([])
 const ageStatusFilter     = ref(null)
 const agePage             = ref(1)
@@ -375,7 +375,7 @@ const loadingOverallStats = ref(false)
 const ageMinAge           = ref(null)
 const ageMaxAge           = ref(null)
 
-// ── Lifecycle ──
+// Lifecycle
 onMounted(() => {
   fetchDepartments()
   fetchStats()
@@ -389,69 +389,178 @@ watch(activeTab, (tab) => {
   }
 })
 
-// ── Fetch ──
-async function fetchDepartments() {
-  try {
-    const data = await api.get('/departments', true)
-    departments.value = data.filter(d => d.active)
-  } catch (err) {
-    console.error('Failed to load departments', err)
+  // Fetch
+  
+  // Load all active departments
+  async function fetchDepartments() {
+    try {
+      const data = await api.get('/departments', true)
+      departments.value = data.filter(d => d.active)
+    } catch (err) {
+      console.error('Failed to load departments', err)
+    }
   }
-}
 
-async function fetchStats() {
-  loadingStats.value = true
-  try {
-    const params = selectedDepartment.value ? `?departmentId=${selectedDepartment.value}` : ''
-    const [salary, age] = await Promise.all([
-      api.get(`/employees/stats/average-salary${params}`, true),
-      api.get(`/employees/stats/average-age${params}`, true),
-    ])
-    avgSalary.value = salary
-    avgAge.value    = age
-  } catch (err) {
-    console.error('Failed to load stats', err)
-  } finally {
-    loadingStats.value = false
+  // Average Salary / Age for department
+  async function fetchStats() {
+    loadingStats.value = true
+    try {
+      const params = new URLSearchParams()
+    
+      if (selectedDepartment.value) params.append('departmentId', selectedDepartment.value)
+      if (deptStatusFilter.value === 'Active')   params.append('active', true)
+      if (deptStatusFilter.value === 'Inactive') params.append('active', false)
+
+      const query = params.toString() ? `?${params.toString()}` : ''
+
+      const [salary, age] = await Promise.all([
+        api.get(`/employees/stats/average-salary${query}`, true),
+        api.get(`/employees/stats/average-age${query}`, true),
+      ])
+      avgSalary.value = salary
+      avgAge.value    = age
+    } catch (err) {
+      console.error('Failed to load stats', err)
+    } finally {
+      loadingStats.value = false
+    }
   }
-}
 
-async function fetchDeptEmployees() {
-  loadingDeptEmployees.value = true
-  try {
-    const activeParam = deptStatusFilter.value === 'Active'   ? '&active=true'
-                      : deptStatusFilter.value === 'Inactive' ? '&active=false' : ''
+  // Paginated employee table for department tab 
+  async function fetchDeptEmployees() {
+    loadingDeptEmployees.value = true
+    try {
+      const activeParam = deptStatusFilter.value === 'Active'   ? '&active=true'
+                        : deptStatusFilter.value === 'Inactive' ? '&active=false' : ''
+
+      if (selectedDepartment.value) {
+        const data = await api.get(
+          `/employees/report/department/${selectedDepartment.value}/paged?page=${deptPage.value - 1}&size=5${activeParam}`,
+          true
+        )
+        deptEmployees.value     = data.content
+        deptTotalPages.value    = data.totalPages
+        deptTotalElements.value = data.totalElements
+      } else {
+        const data = await api.get(
+          `/employees/search-filter?page=${deptPage.value - 1}&size=5${activeParam}`,
+          true
+        )
+        deptEmployees.value     = data.content
+        deptTotalPages.value    = data.totalPages
+        deptTotalElements.value = data.totalElements
+      }
+    } catch (err) {
+      console.error('Failed to load department employees', err)
+    } finally {
+      loadingDeptEmployees.value = false
+    }
+  }
+
+  // Paginated employee table for age
+  async function fetchAgeEmployees() {
+    loadingAgeEmployees.value = true
+    try {
+      const params = new URLSearchParams()
+      params.append('page', agePage.value - 1)
+      params.append('size', 5)
+      params.append('sort', ageSortOrder.value)
+      if (ageStatusFilter.value === 'Active')   params.append('active', true)
+      if (ageStatusFilter.value === 'Inactive') params.append('active', false)
+      if (ageMinAge.value)                      params.append('minAge', ageMinAge.value)
+      if (ageMaxAge.value)                      params.append('maxAge', ageMaxAge.value)
+
+      const data = await api.get(`/employees/report/age/paged?${params.toString()}`, true)
+      ageEmployees.value     = data.content
+      ageTotalPages.value    = data.totalPages
+      ageTotalElements.value = data.totalElements
+    } catch (err) {
+      console.error('Failed to load age report', err)
+    } finally {
+      loadingAgeEmployees.value = false
+    }
+  }
+
+  // Average salary / age for age tab
+  async function fetchOverallStats() {
+    loadingOverallStats.value = true
+    try {
+      const params = new URLSearchParams()
+      if (ageMinAge.value) params.append('minAge', ageMinAge.value)
+      if (ageMaxAge.value) params.append('maxAge', ageMaxAge.value)
+      if (ageStatusFilter.value === 'Active')     params.append('active', true)  
+      if (ageStatusFilter.value === 'Inactive')   params.append('active', false)
+      const query = params.toString() ? `?${params.toString()}` : ''
+      const [salary, age] = await Promise.all([
+        api.get(`/employees/stats/average-salary${query}`, true),
+        api.get(`/employees/stats/average-age${query}`, true),
+      ])
+      overallAvgSalary.value = salary
+      overallAvgAge.value    = age
+    } catch (err) {
+      console.error('Failed to load overall stats', err)
+    } finally {
+      loadingOverallStats.value = false
+    }
+  } 
+
+  // Filter handlers 
+  function onDepartmentChange() {
+    deptPage.value = 1
+    fetchStats()
+    fetchDeptEmployees()
+  }
+
+  function onDeptStatusChange() {
+    deptPage.value = 1
+    fetchStats()
+    fetchDeptEmployees()
+  }
+
+  function onAgeSortChange() {
+    agePage.value = 1
+    fetchAgeEmployees()
+  }
+
+  function onAgeStatusChange() {
+    agePage.value = 1
+    fetchAgeEmployees()
+    fetchOverallStats()
+  }
+
+  function onAgeMinMaxChange() {
+    agePage.value = 1
+    fetchAgeEmployees()
+    fetchOverallStats()
+  }
+
+  // Export Helpers
+  async function fetchAllDeptEmployeesForExport() {
+    const params = new URLSearchParams()
+    params.append('page', 0)
+    params.append('size', 10000)
+    if (deptStatusFilter.value === 'Active')   params.append('active', true)
+    if (deptStatusFilter.value === 'Inactive') params.append('active', false)
 
     if (selectedDepartment.value) {
       const data = await api.get(
-        `/employees/report/department/${selectedDepartment.value}/paged?page=${deptPage.value - 1}&size=5${activeParam}`,
+        `/employees/report/department/${selectedDepartment.value}/paged?${params.toString()}`,
         true
       )
-      deptEmployees.value     = data.content
-      deptTotalPages.value    = data.totalPages
-      deptTotalElements.value = data.totalElements
+      return data.content
     } else {
       const data = await api.get(
-        `/employees/search-filter?page=${deptPage.value - 1}&size=5${activeParam}`,
+        `/employees/search-filter?${params.toString()}`,
         true
       )
-      deptEmployees.value     = data.content
-      deptTotalPages.value    = data.totalPages
-      deptTotalElements.value = data.totalElements
+      return data.content
     }
-  } catch (err) {
-    console.error('Failed to load department employees', err)
-  } finally {
-    loadingDeptEmployees.value = false
   }
-}
 
-async function fetchAgeEmployees() {
-  loadingAgeEmployees.value = true
-  try {
+  async function fetchAllAgeEmployeesForExport() {
     const params = new URLSearchParams()
-    params.append('page', agePage.value - 1)
-    params.append('size', 5)
+    params.append('page', 0)
+    params.append('size', 10000)
     params.append('sort', ageSortOrder.value)
     if (ageStatusFilter.value === 'Active')   params.append('active', true)
     if (ageStatusFilter.value === 'Inactive') params.append('active', false)
@@ -459,254 +568,179 @@ async function fetchAgeEmployees() {
     if (ageMaxAge.value)                      params.append('maxAge', ageMaxAge.value)
 
     const data = await api.get(`/employees/report/age/paged?${params.toString()}`, true)
-    ageEmployees.value     = data.content
-    ageTotalPages.value    = data.totalPages
-    ageTotalElements.value = data.totalElements
-  } catch (err) {
-    console.error('Failed to load age report', err)
-  } finally {
-    loadingAgeEmployees.value = false
-  }
-}
-
-async function fetchOverallStats() {
-  loadingOverallStats.value = true
-  try {
-    const params = new URLSearchParams()
-    if (ageMinAge.value) params.append('minAge', ageMinAge.value)
-    if (ageMaxAge.value) params.append('maxAge', ageMaxAge.value)
-    const query = params.toString() ? `?${params.toString()}` : ''
-    const [salary, age] = await Promise.all([
-      api.get(`/employees/stats/average-salary${query}`, true),
-      api.get(`/employees/stats/average-age${query}`, true),
-    ])
-    overallAvgSalary.value = salary
-    overallAvgAge.value    = age
-  } catch (err) {
-    console.error('Failed to load overall stats', err)
-  } finally {
-    loadingOverallStats.value = false
-  }
-} 
-
-// ── Filter handlers ──
-function onDepartmentChange() {
-  deptPage.value = 1
-  fetchStats()
-  fetchDeptEmployees()
-}
-
-function onDeptStatusChange() {
-  deptPage.value = 1
-  fetchDeptEmployees()
-}
-
-function onAgeSortChange() {
-  agePage.value = 1
-  fetchAgeEmployees()
-}
-
-function onAgeStatusChange() {
-  agePage.value = 1
-  fetchAgeEmployees()
-}
-
-function onAgeMinMaxChange() {
-  agePage.value = 1
-  fetchAgeEmployees()
-  fetchOverallStats()
-}
-// ── Export Helpers (fetch full list) ──
-async function fetchAllDeptEmployeesForExport() {
-  const params = new URLSearchParams()
-  params.append('page', 0)
-  params.append('size', 10000)
-  if (deptStatusFilter.value === 'Active')   params.append('active', true)
-  if (deptStatusFilter.value === 'Inactive') params.append('active', false)
-
-  if (selectedDepartment.value) {
-    const data = await api.get(
-      `/employees/report/department/${selectedDepartment.value}/paged?${params.toString()}`,
-      true
-    )
-    return data.content
-  } else {
-    const data = await api.get(
-      `/employees/search-filter?${params.toString()}`,
-      true
-    )
     return data.content
   }
-}
 
-async function fetchAllAgeEmployeesForExport() {
-  const params = new URLSearchParams()
-  params.append('page', 0)
-  params.append('size', 10000)
-  params.append('sort', ageSortOrder.value)
-  if (ageStatusFilter.value === 'Active')   params.append('active', true)
-  if (ageStatusFilter.value === 'Inactive') params.append('active', false)
-  if (ageMinAge.value)                      params.append('minAge', ageMinAge.value)
-  if (ageMaxAge.value)                      params.append('maxAge', ageMaxAge.value)
+  // CSV Export
+  function downloadCSV(filename, headers, rows, statsRows) {
+    const lines = []
+    
+    // Stats
+    if (statsRows.length > 0) {
+      statsRows.forEach(([label, value]) => lines.push(`"${label}","${value}"`))
+      lines.push('')
+    }
 
-  const data = await api.get(`/employees/report/age/paged?${params.toString()}`, true)
-  return data.content
-}
+    // Headers
+    lines.push(headers.map(h => `"${h}"`).join(','))
 
-// ── CSV Export ──
-function downloadCSV(filename, headers, rows, statsRows) {
-  const lines = []
-  if (statsRows.length > 0) {
-    statsRows.forEach(([label, value]) => lines.push(`"${label}","${value}"`))
-    lines.push('')
+    // Employees
+    rows.forEach(row => lines.push(row.map(cell => `"${cell ?? ''}"`).join(',')))
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
+    const url  = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href     = url
+    link.download = filename
+    link.click()
+    URL.revokeObjectURL(url)
   }
-  lines.push(headers.map(h => `"${h}"`).join(','))
-  rows.forEach(row => lines.push(row.map(cell => `"${cell ?? ''}"`).join(',')))
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
-  const url  = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href     = url
-  link.download = filename
-  link.click()
-  URL.revokeObjectURL(url)
-}
 
-// ── PDF Export ──
-async function downloadPDF(title, subtitle, headers, rows, statsRows, colWidths) {
-  const { default: jsPDF }     = await import('jspdf')
-  const { default: autoTable } = await import('jspdf-autotable')
-  const doc = new jsPDF({ orientation: 'landscape' })
+  // PDF Export
+  async function downloadPDF(title, subtitle, headers, rows, statsRows, colWidths) {
+    
+    // Lazy load
+    const { default: jsPDF }     = await import('jspdf')
+    const { default: autoTable } = await import('jspdf-autotable')
+    const doc = new jsPDF({ orientation: 'landscape' })
 
-  doc.setFontSize(16)
-  doc.setFont('helvetica', 'bold')
-  doc.text('Employee Management System', 14, 16)
-  doc.setFontSize(13)
-  doc.text(title, 14, 24)
-  doc.setFontSize(10)
-  doc.setFont('helvetica', 'normal')
-  doc.text(subtitle, 14, 31)
-  doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 37)
+    doc.setFontSize(16)
+    doc.setFont('helvetica', 'bold')
+    doc.text('Employee Management System', 14, 16)
+    doc.setFontSize(13)
+    doc.text(title, 14, 24)
+    doc.setFontSize(10)
+    doc.setFont('helvetica', 'normal')
+    doc.text(subtitle, 14, 31)
+    doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 37)
 
-  if (statsRows.length > 0) {
+    // Stats table
+    if (statsRows.length > 0) {
+      autoTable(doc, {
+        startY: 43,
+        head: [['Metric', 'Value']],
+        body: statsRows,
+        theme: 'grid',
+        headStyles: { fillColor: [15, 23, 42], fontStyle: 'bold' },
+        styles: { fontSize: 10 },
+        columnStyles: { 0: { cellWidth: 60 }, 1: { cellWidth: 60 } },
+        margin: { left: 14 },
+      })
+    }
+
+    // Employee table
     autoTable(doc, {
-      startY: 43,
-      head: [['Metric', 'Value']],
-      body: statsRows,
-      theme: 'grid',
-      headStyles: { fillColor: [26, 86, 219], fontStyle: 'bold' },
-      styles: { fontSize: 10 },
-      columnStyles: { 0: { cellWidth: 60 }, 1: { cellWidth: 60 } },
-      margin: { left: 14 },
+      startY: doc.lastAutoTable ? doc.lastAutoTable.finalY + 10 : 53,
+      head: [headers],
+      body: rows,
+      theme: 'striped',
+      headStyles: { fillColor: [15, 23, 42], fontStyle: 'bold' },
+      styles: { fontSize: 9, overflow: 'linebreak' },
+      columnStyles: colWidths,
+      margin: { left: 14, right: 14 },
     })
+
+    doc.save(`${title.replace(/ /g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`)
   }
 
-  autoTable(doc, {
-    startY: doc.lastAutoTable ? doc.lastAutoTable.finalY + 10 : 53,
-    head: [headers],
-    body: rows,
-    theme: 'striped',
-    headStyles: { fillColor: [26, 86, 219], fontStyle: 'bold' },
-    styles: { fontSize: 9, overflow: 'linebreak' },
-    columnStyles: colWidths,
-    margin: { left: 14, right: 14 },
-  })
-
-  doc.save(`${title.replace(/ /g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`)
-}
-
-// ── Department Exports ──
-async function exportDeptCSV() {
-  const label        = selectedDepartment.value ? selectedDepartmentName.value : 'All Departments'
-  const allEmployees = await fetchAllDeptEmployeesForExport()
-  const statsRows = [
-    ['Average Salary',  formatSalaryPDF(avgSalary.value)],
-    ['Average Age',     avgAge.value ? avgAge.value.toFixed(1) + ' yrs' : '—'],
-    ['Department',      label],
-    ['Total Employees', deptTotalElements.value],
-  ]
-  const headers = ['Employee ID', 'First Name', 'Last Name', 'Age', 'Department', 'Salary', 'Status']
-  const rows    = allEmployees.map(emp => [
-    emp.employeeId, emp.firstName, emp.lastName, emp.age,
-    emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
-  ])
-  downloadCSV(`Department_Report_${label}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, statsRows)
-}
-
-async function exportDeptPDF() {
-  const label        = selectedDepartment.value ? selectedDepartmentName.value : 'All Departments'
-  const allEmployees = await fetchAllDeptEmployeesForExport()
-  const headers      = ['Employee ID', 'Name', 'Age', 'Department', 'Salary', 'Status']
-  const rows         = allEmployees.map(emp => [
-    emp.employeeId, `${emp.firstName} ${emp.lastName}`, emp.age,
-    emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
-  ])
-  const statsRows = [
-    ['Average Salary',  formatSalaryPDF(avgSalary.value)],
-    ['Average Age',     avgAge.value ? avgAge.value.toFixed(1) + ' yrs' : '—'],
-    ['Department',      label],
-    ['Total Employees', String(deptTotalElements.value)],
-  ]
-  const colWidths = {
-    0: { cellWidth: 30 }, 1: { cellWidth: 50 }, 2: { cellWidth: 15 },
-    3: { cellWidth: 50 }, 4: { cellWidth: 40 }, 5: { cellWidth: 20 },
+  // Department Exports
+  async function exportDeptCSV() {
+    const label        = selectedDepartment.value ? selectedDepartmentName.value : 'All Departments'
+    const allEmployees = await fetchAllDeptEmployeesForExport()
+    const statsRows = [
+      ['Average Salary',  formatSalaryPDF(avgSalary.value)],
+      ['Average Age',     avgAge.value ? avgAge.value.toFixed(1) + ' yrs' : '—'],
+      ['Department',      label],
+      ['Total Employees', deptTotalElements.value],
+    ]
+    const headers = ['Employee ID', 'First Name', 'Last Name', 'Age', 'Date of Birth', 'Department', 'Salary', 'Status']
+    const rows    = allEmployees.map(emp => [
+      emp.employeeId, emp.firstName, emp.lastName, emp.age, formatDate(emp.dateOfBirth),
+      emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
+    ])
+    downloadCSV(`Department_Report_${label}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, statsRows)
   }
-  await downloadPDF('Department Report', label, headers, rows, statsRows, colWidths)
-}
 
-// ── Age Exports ──
-async function exportAgeCSV() {
-  const label        = ageSortOrder.value === 'asc' ? 'Youngest First' : 'Oldest First'
-  const allEmployees = await fetchAllAgeEmployeesForExport()
-  const statsRows = [
-    ['Average Salary', formatSalaryPDF(overallAvgSalary.value)],
-    ['Average Age',    overallAvgAge.value ? overallAvgAge.value.toFixed(1) + ' yrs' : '—'],
-    ['Sort Order',     label],
-    ['Total Employees', ageTotalElements.value],
-  ]
-  const headers = ['Employee ID', 'First Name', 'Last Name', 'Age', 'Date of Birth', 'Department', 'Salary', 'Status']
-  const rows    = allEmployees.map(emp => [
-    emp.employeeId, emp.firstName, emp.lastName, emp.age,
-    formatDate(emp.dateOfBirth), emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
-  ])
-  downloadCSV(`Age_Report_${label.replace(/ /g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, statsRows)
-}
-
-async function exportAgePDF() {
-  const label        = ageSortOrder.value === 'asc' ? 'Youngest First' : 'Oldest First'
-  const allEmployees = await fetchAllAgeEmployeesForExport()
-  const headers      = ['Employee ID', 'Name', 'Age', 'Date of Birth', 'Department', 'Salary', 'Status']
-  const rows         = allEmployees.map(emp => [
-    emp.employeeId, `${emp.firstName} ${emp.lastName}`, emp.age,
-    formatDate(emp.dateOfBirth), emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
-  ])
-  const statsRows = [
-    ['Average Salary',  formatSalaryPDF(overallAvgSalary.value)],
-    ['Average Age',     overallAvgAge.value ? overallAvgAge.value.toFixed(1) + ' yrs' : '—'],
-    ['Sort Order',      label],
-    ['Total Employees', String(ageTotalElements.value)],
-  ]
-  const colWidths = {
-    0: { cellWidth: 30 }, 1: { cellWidth: 45 }, 2: { cellWidth: 15 },
-    3: { cellWidth: 30 }, 4: { cellWidth: 45 }, 5: { cellWidth: 38 }, 6: { cellWidth: 20 },
+  async function exportDeptPDF() {
+    const label        = selectedDepartment.value ? selectedDepartmentName.value : 'All Departments'
+    const allEmployees = await fetchAllDeptEmployeesForExport()
+    const headers      = ['Employee ID', 'Name', 'Age', 'Date of Birth', 'Department', 'Salary', 'Status']
+    const rows         = allEmployees.map(emp => [
+      emp.employeeId, emp.fullName, emp.age, formatDate(emp.dateOfBirth),
+      emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
+    ])
+    const statsRows = [
+      ['Average Salary',  formatSalaryPDF(avgSalary.value)],
+      ['Average Age',     avgAge.value ? avgAge.value.toFixed(1) + ' yrs' : '—'],
+      ['Department',      label],
+      ['Total Employees', String(deptTotalElements.value)],
+    ]
+    const colWidths = {
+      0: { cellWidth: 30 },  // Employee ID
+      1: { cellWidth: 45 },  // Name
+      2: { cellWidth: 15 },  // Age
+      3: { cellWidth: 40 },  // Date of Birth
+      4: { cellWidth: 45 },  // Department
+      5: { cellWidth: 38 },  // Salary
+      6: { cellWidth: 20 },  // Status
+    }
+    await downloadPDF('Department Report', label, headers, rows, statsRows, colWidths)
   }
-  await downloadPDF('Age Report', label, headers, rows, statsRows, colWidths)
-}
 
-// ── Helpers ──
-function formatCurrency(value) {
-  if (value === null || value === undefined) return '—'
-  return new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(value)
-}
+  // Age Exports
+  async function exportAgeCSV() {
+    const label        = ageSortOrder.value === 'asc' ? 'Youngest First' : 'Oldest First'
+    const allEmployees = await fetchAllAgeEmployeesForExport()
+    const statsRows = [
+      ['Average Salary', formatSalaryPDF(overallAvgSalary.value)],
+      ['Average Age',    overallAvgAge.value ? overallAvgAge.value.toFixed(1) + ' yrs' : '—'],
+      ['Sort Order',     label],
+      ['Total Employees', ageTotalElements.value],
+    ]
+    const headers = ['Employee ID', 'First Name', 'Last Name', 'Age', 'Date of Birth', 'Department', 'Salary', 'Status']
+    const rows    = allEmployees.map(emp => [
+      emp.employeeId, emp.firstName, emp.lastName, emp.age,
+      formatDate(emp.dateOfBirth), emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
+    ])
+    downloadCSV(`Age_Report_${label.replace(/ /g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows, statsRows)
+  }
 
-function formatSalaryPDF(value) {
-  if (value === null || value === undefined) return '—'
-  return 'PHP ' + new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
-}
+  async function exportAgePDF() {
+    const label        = ageSortOrder.value === 'asc' ? 'Youngest First' : 'Oldest First'
+    const allEmployees = await fetchAllAgeEmployeesForExport()
+    const headers      = ['Employee ID', 'Name', 'Age', 'Date of Birth', 'Department', 'Salary', 'Status']
+    const rows         = allEmployees.map(emp => [
+      emp.employeeId, emp.fullName, emp.age,
+      formatDate(emp.dateOfBirth), emp.departmentName, formatSalaryPDF(emp.salary), emp.active ? 'Active' : 'Inactive',
+    ])
+    const statsRows = [
+      ['Average Salary',  formatSalaryPDF(overallAvgSalary.value)],
+      ['Average Age',     overallAvgAge.value ? overallAvgAge.value.toFixed(1) + ' yrs' : '—'],
+      ['Sort Order',      label],
+      ['Total Employees', String(ageTotalElements.value)],
+    ]
+    const colWidths = {
+      0: { cellWidth: 30 }, 1: { cellWidth: 45 }, 2: { cellWidth: 15 },
+      3: { cellWidth: 30 }, 4: { cellWidth: 45 }, 5: { cellWidth: 38 }, 6: { cellWidth: 20 },
+    }
+    await downloadPDF('Age Report', label, headers, rows, statsRows, colWidths)
+  }
 
-function formatDate(dateStr) {
-  if (!dateStr) return '—'
-  return new Date(dateStr).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
-}
+  // Helpers
+  function formatCurrency(value) {
+    if (value === null || value === undefined) return '—'
+    return new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(value)
+  }
+
+  function formatSalaryPDF(value) {
+    if (value === null || value === undefined) return '—'
+    return 'PHP ' + new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
+  }
+
+  function formatDate(dateStr) {
+    if (!dateStr) return '—'
+    return new Date(dateStr).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
+  }
 </script>
 
 <style scoped>
